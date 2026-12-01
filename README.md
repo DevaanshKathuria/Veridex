@@ -9,7 +9,7 @@
 
 **Real-time AI fact-verification platform.** Paste any text — Veridex extracts every atomic factual claim, retrieves evidence from 500+ sources via hybrid BM25 + vector search, reranks with a cross-encoder, classifies stance with NLI, and delivers calibrated per-claim verdicts streamed live to the browser.
 
-Not a wrapper. Not a demo. A four-service production system with an evaluation framework that benchmarks every pipeline component.
+A four-service production system with an evaluation framework that benchmarks every pipeline component.
 
 ---
 
