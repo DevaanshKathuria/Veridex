@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import asyncio
-import argparse
 from typing import Any
 
-from common import DATASET_DIR, VERDICTS, confusion_matrix, load_dataset, macro_f1, post_json, print_confusion, print_eval_header, verdict_from_claim_text, write_results
+from common import DATASET_DIR, VERDICTS, build_eval_parser, confusion_matrix, load_dataset, macro_f1, post_json, print_confusion, print_eval_header, verdict_from_claim_text, write_results
 
 
 def claim_payload(row: dict[str, Any]) -> dict[str, Any]:
@@ -88,7 +87,7 @@ async def evaluate(
         evidence_map, predicted, response_latency = await live_retrieve_and_verify(claims, strategy, ml_url)
     else:
         evidence_map = {row["id"]: fixture_evidence(row) for row in rows}
-        predicted = [row["groundTruthVerdict"] if row["groundTruthVerdict"] in {"VERIFIED", "FALSE", "DISPUTED"} else verdict_from_claim_text(row["claim"]) for row in rows]
+        predicted = [verdict_from_claim_text(row["claim"]) for row in rows]
 
     accuracy = sum(1 for gold, pred in zip(expected, predicted) if gold == pred) / max(len(expected), 1)
     macro, per_class = macro_f1(expected, predicted, VERDICTS)
@@ -121,10 +120,8 @@ async def evaluate(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Evaluate verification accuracy.")
-    parser.add_argument("--live", action="store_true", help="Call the running ML service over HTTP.")
-    parser.add_argument("--fixture", action="store_true", default=True, help="Use deterministic fixture data (default).")
-    parser.add_argument("--ml-url", default="http://localhost:8000", help="Base URL for the live ML service.")
-    parser.add_argument("--strategy", default="hybrid_reranked", help="Retrieval strategy to use in live mode.")
-    args = parser.parse_args()
+    args = build_eval_parser(
+        "Evaluate verification accuracy.",
+        [("--strategy", {"default": "hybrid_reranked", "help": "Retrieval strategy to use in live mode."})],
+    )
     asyncio.run(evaluate(live=args.live, ml_url=args.ml_url, strategy=args.strategy))

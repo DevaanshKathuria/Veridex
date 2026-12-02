@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import asyncio
-import argparse
 from typing import Any
 
-from common import DATASET_DIR, lexical_rank, load_dataset, post_json, print_eval_header, retrieval_metrics, write_results
+from common import DATASET_DIR, build_eval_parser, lexical_rank, load_dataset, post_json, print_eval_header, retrieval_metrics, write_results
 
 
 STRATEGIES = ["dense_only", "bm25_only", "hybrid", "hybrid_reranked"]
@@ -90,9 +89,5 @@ async def evaluate(live: bool = False, ml_url: str = "http://localhost:8000") ->
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Evaluate retrieval strategies.")
-    parser.add_argument("--live", action="store_true", help="Call the running ML service over HTTP.")
-    parser.add_argument("--fixture", action="store_true", default=True, help="Use deterministic fixture data (default).")
-    parser.add_argument("--ml-url", default="http://localhost:8000", help="Base URL for the live ML service.")
-    args = parser.parse_args()
+    args = build_eval_parser("Evaluate retrieval strategies.")
     asyncio.run(evaluate(live=args.live, ml_url=args.ml_url))

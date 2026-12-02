@@ -1,4 +1,6 @@
 {
+  "mlServiceUrl": null,
+  "mode": "fixture",
   "perTactic": {
     "ad_hominem": {
       "f1": 0.0,
@@ -57,7 +59,6 @@
       "tp": 4
     }
   },
-  "pipelineImportError": "No module named 'spacy'",
   "predictions": [
     {
       "expected": [
@@ -280,6 +281,5 @@
       ],
       "score": 45
     }
-  ],
-  "usedFixtureDetector": true
+  ]
 }

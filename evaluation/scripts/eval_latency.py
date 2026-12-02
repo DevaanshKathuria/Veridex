@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import os
-import argparse
 from datetime import UTC, datetime
 
-from common import DATASET_DIR, percentile, print_eval_header, write_results
+from common import DATASET_DIR, build_eval_parser, percentile, print_eval_header, write_results
 
 
 def fixture_logs() -> list[dict]:
@@ -51,18 +50,21 @@ def evaluate(live: bool = False, ml_url: str = "http://localhost:8000") -> dict:
     judgment = [float(row.get("judgmentLatencyMs", 0)) for row in logs]
     cache = [float(row.get("cacheHitRate", 0)) for row in logs]
     tokens = sum(float(row.get("openaiTokensUsed", 0)) for row in logs)
+    p50_ms = percentile(total, 0.5)
+    concurrency = int(os.environ.get("WORKER_CONCURRENCY", "3"))
+    throughput = round((3_600_000 / max(p50_ms, 1.0)) * concurrency, 1)
     payload = {
         "sampleSize": len(logs),
         "mode": "live" if live else "fixture",
         "mlServiceUrl": ml_url if live else None,
         "usedFixtureData": used_fixture,
-        "totalLatencyMs": {"p50": percentile(total, 0.5), "p95": percentile(total, 0.95)},
+        "totalLatencyMs": {"p50": p50_ms, "p95": percentile(total, 0.95)},
         "retrievalLatencyMs": {"p50": percentile(retrieval, 0.5), "p95": percentile(retrieval, 0.95)},
         "judgmentLatencyMs": {"p50": percentile(judgment, 0.5), "p95": percentile(judgment, 0.95)},
         "meanCacheHitRate": sum(cache) / max(len(cache), 1),
         "openaiTokensUsed": int(tokens),
         "estimatedCostUsd": tokens * 0.000005,
-        "throughputAnalysesPerHour": len(logs),
+        "throughputAnalysesPerHour": throughput,
     }
     write_results("latency_results.json", payload)
 
@@ -77,9 +79,5 @@ def evaluate(live: bool = False, ml_url: str = "http://localhost:8000") -> dict:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Evaluate latency from PerformanceLog entries.")
-    parser.add_argument("--live", action="store_true", help="Call real services and read MongoDB PerformanceLog data.")
-    parser.add_argument("--fixture", action="store_true", default=True, help="Use deterministic fixture data (default).")
-    parser.add_argument("--ml-url", default="http://localhost:8000", help="ML service URL for --live mode.")
-    args = parser.parse_args()
+    args = build_eval_parser("Evaluate latency from PerformanceLog entries.")
     evaluate(live=args.live, ml_url=args.ml_url)

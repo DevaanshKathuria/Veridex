@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import asyncio
-import argparse
 from typing import Any
 
-from common import DATASET_DIR, load_dataset, post_json, precision_recall_f1, print_eval_header, word_similarity, write_results
+from common import DATASET_DIR, build_eval_parser, load_dataset, post_json, precision_recall_f1, print_eval_header, word_similarity, write_results
 
 
 class FixtureClaim:
@@ -110,9 +109,5 @@ async def evaluate(live: bool = False, ml_url: str = "http://localhost:8000") ->
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Evaluate claim extraction.")
-    parser.add_argument("--live", action="store_true", help="Call the running ML service over HTTP.")
-    parser.add_argument("--fixture", action="store_true", default=True, help="Use deterministic fixture data (default).")
-    parser.add_argument("--ml-url", default="http://localhost:8000", help="Base URL for the live ML service.")
-    args = parser.parse_args()
+    args = build_eval_parser("Evaluate claim extraction.")
     asyncio.run(evaluate(live=args.live, ml_url=args.ml_url))

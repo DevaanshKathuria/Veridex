@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import argparse
+import asyncio
 import json
 import math
 import os
@@ -190,3 +192,14 @@ def env_flag(name: str, default: bool = False) -> bool:
     if value is None:
         return default
     return value.lower() in {"1", "true", "yes", "on"}
+
+
+def build_eval_parser(description: str, extra_args: list[tuple[str, dict[str, Any]]] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=description)
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--live", action="store_true", help="Call the running ML service over HTTP.")
+    mode_group.add_argument("--fixture", action="store_true", help="Use deterministic offline fixture data (default).")
+    parser.add_argument("--ml-url", default="http://localhost:8000", help="Base URL for the live ML service.")
+    for flag, kwargs in extra_args or []:
+        parser.add_argument(flag, **kwargs)
+    return parser.parse_args()

@@ -4,10 +4,9 @@
 from __future__ import annotations
 
 import asyncio
-import argparse
 from collections import defaultdict
 
-from common import DATASET_DIR, load_dataset, post_json, precision_recall_f1, print_eval_header, write_results
+from common import DATASET_DIR, build_eval_parser, load_dataset, post_json, precision_recall_f1, print_eval_header, write_results
 
 
 def fixture_tactics(text: str) -> set[str]:
@@ -84,9 +83,5 @@ async def evaluate(live: bool = False, ml_url: str = "http://localhost:8000") ->
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Evaluate manipulation detection.")
-    parser.add_argument("--live", action="store_true", help="Call real ML service at ML_SERVICE_URL.")
-    parser.add_argument("--fixture", action="store_true", default=True, help="Use deterministic fixture data (default).")
-    parser.add_argument("--ml-url", default="http://localhost:8000", help="ML service URL for --live mode.")
-    args = parser.parse_args()
+    args = build_eval_parser("Evaluate manipulation detection.")
     asyncio.run(evaluate(live=args.live, ml_url=args.ml_url))

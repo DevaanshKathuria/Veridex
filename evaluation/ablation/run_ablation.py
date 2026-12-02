@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import argparse
 import sys
 from pathlib import Path
 
@@ -12,7 +11,7 @@ SCRIPT_DIR = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from common import DATASET_DIR, load_dataset, print_eval_header, write_results  # noqa: E402
+from common import DATASET_DIR, build_eval_parser, load_dataset, print_eval_header, write_results  # noqa: E402
 from eval_retrieval import STRATEGIES, evaluate_strategy  # noqa: E402
 from eval_verification import evaluate as evaluate_verification  # noqa: E402
 
@@ -60,9 +59,5 @@ async def evaluate(live: bool = False, ml_url: str = "http://localhost:8000") ->
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run retrieval and verification ablations.")
-    parser.add_argument("--live", action="store_true", help="Call the running ML service over HTTP.")
-    parser.add_argument("--fixture", action="store_true", default=True, help="Use deterministic fixture data (default).")
-    parser.add_argument("--ml-url", default="http://localhost:8000", help="Base URL for the live ML service.")
-    args = parser.parse_args()
+    args = build_eval_parser("Run retrieval and verification ablations.")
     asyncio.run(evaluate(live=args.live, ml_url=args.ml_url))
