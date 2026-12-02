@@ -1,41 +1,15 @@
-import { Queue, Worker } from "bullmq";
+import { DeadLetterLog, createQueue, createRedisConnection } from "@veridex/shared";
+import { Worker } from "bullmq";
 import axios from "axios";
-import IORedis from "ioredis";
 import pino from "pino";
-
-import DeadLetterLog from "../models/DeadLetterLog";
 
 const logger = pino({ name: "veridex-dead-letter-worker" });
 
-const connection = new IORedis(process.env.REDIS_URL ?? "redis://127.0.0.1:6379", {
-  lazyConnect: true,
-  maxRetriesPerRequest: null,
-  retryStrategy: () => null,
-});
-
-let connectionWarningShown = false;
-let queueWarningShown = false;
-let workerWarningShown = false;
-
-connection.on("error", (error) => {
-  if (!connectionWarningShown) {
-    logger.warn({ error: error.message }, "Dead-letter Redis connection unavailable");
-    connectionWarningShown = true;
-  }
-});
-
-export const deadLetterQueue = new Queue("dead-letter", {
-  connection,
-});
-
-deadLetterQueue.on("error", (error) => {
-  if (!queueWarningShown) {
-    logger.warn({ error: error.message }, "Dead-letter queue unavailable");
-    queueWarningShown = true;
-  }
-});
+const connection = createRedisConnection("Dead-letter", {}, (msg) => logger.warn(msg));
+export const deadLetterQueue = createQueue("dead-letter", connection, "dead-letter");
 
 export function createDeadLetterWorker(): Worker {
+  let workerWarningShown = false;
   const worker = new Worker(
     "dead-letter",
     async (job) => {
@@ -59,6 +33,7 @@ export function createDeadLetterWorker(): Worker {
     },
     { connection },
   );
+
   worker.on("error", (error) => {
     if (!workerWarningShown) {
       logger.warn({ error: error.message }, "Dead-letter worker unavailable");
@@ -66,4 +41,8 @@ export function createDeadLetterWorker(): Worker {
     }
   });
   return worker;
+}
+
+export async function closeDeadLetterResources(): Promise<void> {
+  await Promise.allSettled([deadLetterQueue.close(), connection.quit()]);
 }
