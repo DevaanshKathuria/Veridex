@@ -19,54 +19,22 @@ type RetrievalLogModel = Model<IRetrievalLog>;
 
 const RetrievalLogSchema = new Schema<IRetrievalLog>(
   {
-    analysisId: {
-      type: Schema.Types.ObjectId,
-      ref: "Analysis",
-      required: true,
-    },
-    claimId: {
-      type: String,
-      required: true,
-    },
+    analysisId: { type: Schema.Types.ObjectId, ref: "Analysis", required: true },
+    claimId: { type: String, required: true },
     strategy: {
       type: String,
       enum: ["dense_only", "bm25_only", "hybrid", "hybrid_reranked"],
+      default: "hybrid_reranked",
       required: true,
     },
-    denseResults: {
-      type: Number,
-      default: 0,
-      required: true,
-    },
-    bm25Results: {
-      type: Number,
-      default: 0,
-      required: true,
-    },
-    fusedResults: {
-      type: Number,
-      default: 0,
-      required: true,
-    },
-    rerankedResults: {
-      type: Number,
-      default: 0,
-      required: true,
-    },
-    latencyMs: {
-      type: Number,
-      default: 0,
-      required: true,
-    },
-    retrievedAt: {
-      type: Date,
-      default: () => new Date(),
-      required: true,
-    },
+    denseResults: { type: Number, default: 0, required: true },
+    bm25Results: { type: Number, default: 0, required: true },
+    fusedResults: { type: Number, default: 0, required: true },
+    rerankedResults: { type: Number, default: 0, required: true },
+    latencyMs: { type: Number, default: 0, required: true },
+    retrievedAt: { type: Date, default: () => new Date(), required: true },
   },
-  {
-    versionKey: false,
-  },
+  { collection: "retrievallogs", versionKey: false },
 );
 
 const RetrievalLog =

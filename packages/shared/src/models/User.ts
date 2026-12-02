@@ -5,6 +5,7 @@ export interface IUser {
   name: string;
   passwordHash: string;
   plan: "FREE" | "PRO";
+  role: "USER" | "ADMIN";
   analysesCount: number;
   dailyAnalysesUsed: number;
   lastAnalysisDate: Date;
@@ -37,6 +38,12 @@ const UserSchema = new Schema<IUser>(
       type: String,
       enum: ["FREE", "PRO"],
       default: "FREE",
+      required: true,
+    },
+    role: {
+      type: String,
+      enum: ["USER", "ADMIN"],
+      default: "USER",
       required: true,
     },
     analysesCount: {

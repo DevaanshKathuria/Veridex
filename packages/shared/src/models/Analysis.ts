@@ -119,14 +119,21 @@ export interface IScoreBreakdown {
   evidenceQualityContribution: number;
   manipulationPenaltyApplied: number;
   retrievalSufficiencyFactor: number;
+  disputedRatio?: number;
+  falseRatio?: number;
+  unsupportedRatio?: number;
+  insufficientRatio?: number;
 }
 
 export interface IAnalysis {
   userId: Types.ObjectId;
   documentId: Types.ObjectId;
+  inputSnippet: string | null;
   status: AnalysisStatus;
   claims: IClaim[];
   manipulationTactics: IManipulationTactic[];
+  manipulationScore: number;
+  manipulationLabel: string | null;
   credibilityScore: number | null;
   confidenceBand: number | null;
   credibilityLabel: "High" | "Moderate" | "Low" | "Very Low" | null;
@@ -164,7 +171,7 @@ const EvidenceSubdocSchema = new Schema<IEvidence>(
     chunkId: { type: String, required: true },
     chunkText: { type: String, required: true },
     source: { type: String, required: true },
-    sourceUrl: { type: String, required: true },
+    sourceUrl: { type: String, default: "" },
     reliabilityTier: { type: Number, enum: [1, 2, 3, 4], required: true },
     publicationDate: { type: Date, default: null },
     rerankerScore: { type: Number, default: 0, required: true },
@@ -175,7 +182,7 @@ const EvidenceSubdocSchema = new Schema<IEvidence>(
   { _id: false },
 );
 
-const EntitySchema = new Schema<IEntity>(
+export const EntitySchema = new Schema<IEntity>(
   {
     text: { type: String, required: true },
     label: { type: String, required: true },
@@ -185,7 +192,7 @@ const EntitySchema = new Schema<IEntity>(
   { _id: false },
 );
 
-const TemporalContextSchema = new Schema<ITemporalContext>(
+export const TemporalContextSchema = new Schema<ITemporalContext>(
   {
     rawExpression: { type: String, default: null },
     normalizedDate: { type: String, default: null },
@@ -194,7 +201,7 @@ const TemporalContextSchema = new Schema<ITemporalContext>(
   { _id: false },
 );
 
-const NumericalValueSchema = new Schema<INumericalValue>(
+export const NumericalValueSchema = new Schema<INumericalValue>(
   {
     value: { type: Number, required: true },
     unit: { type: String, default: "" },
@@ -203,7 +210,7 @@ const NumericalValueSchema = new Schema<INumericalValue>(
   { _id: false },
 );
 
-const SpoTripletSchema = new Schema<ISpoTriplet>(
+export const SpoTripletSchema = new Schema<ISpoTriplet>(
   {
     subject: { type: String, required: true },
     predicate: { type: String, required: true },
@@ -212,7 +219,7 @@ const SpoTripletSchema = new Schema<ISpoTriplet>(
   { _id: false },
 );
 
-const SourceSpanSchema = new Schema<ISourceSpan>(
+export const SourceSpanSchema = new Schema<ISourceSpan>(
   {
     sentenceIndex: { type: Number, required: true },
     paragraphIndex: { type: Number, required: true },
@@ -231,7 +238,7 @@ const StanceBreakdownSchema = new Schema<IStanceBreakdown>(
   { _id: false },
 );
 
-const ClaimSubdocSchema = new Schema<IClaim>(
+export const ClaimSubdocSchema = new Schema<IClaim>(
   {
     claimId: { type: String, required: true },
     claimText: { type: String, required: true },
@@ -319,6 +326,10 @@ const ScoreBreakdownSchema = new Schema<IScoreBreakdown>(
     evidenceQualityContribution: { type: Number, required: true },
     manipulationPenaltyApplied: { type: Number, required: true },
     retrievalSufficiencyFactor: { type: Number, required: true },
+    disputedRatio: { type: Number, default: 0 },
+    falseRatio: { type: Number, default: 0 },
+    unsupportedRatio: { type: Number, default: 0 },
+    insufficientRatio: { type: Number, default: 0 },
   },
   { _id: false },
 );
@@ -337,6 +348,7 @@ const AnalysisSchema = new Schema<IAnalysis>(
       required: true,
       index: true,
     },
+    inputSnippet: { type: String, default: null },
     status: {
       type: String,
       enum: ["QUEUED", "CLEANING", "EXTRACTING", "RETRIEVING", "RERANKING", "JUDGING", "SCORING", "MANIPULATION", "COMPLETE", "FAILED", "PARTIAL"],
@@ -353,6 +365,8 @@ const AnalysisSchema = new Schema<IAnalysis>(
       default: [],
       required: true,
     },
+    manipulationScore: { type: Number, default: 0, required: true },
+    manipulationLabel: { type: String, default: null },
     credibilityScore: { type: Number, default: null },
     confidenceBand: { type: Number, default: null },
     credibilityLabel: {
@@ -383,6 +397,7 @@ const AnalysisSchema = new Schema<IAnalysis>(
     completedAt: { type: Date, default: null },
   },
   {
+    collection: "analyses",
     timestamps: true,
   },
 );

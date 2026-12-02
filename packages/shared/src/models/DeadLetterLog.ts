@@ -15,39 +15,15 @@ type DeadLetterLogModel = Model<IDeadLetterLog>;
 
 const DeadLetterLogSchema = new Schema<IDeadLetterLog>(
   {
-    queueName: {
-      type: String,
-      required: true,
-    },
-    jobId: {
-      type: String,
-      required: true,
-    },
-    jobData: {
-      type: Schema.Types.Mixed,
-      required: true,
-    },
-    errorStack: {
-      type: String,
-      required: true,
-    },
-    failedAt: {
-      type: Date,
-      default: () => new Date(),
-      required: true,
-    },
-    requeuedAt: {
-      type: Date,
-      default: null,
-    },
-    requeuedJobId: {
-      type: String,
-      default: null,
-    },
+    queueName: { type: String, required: true },
+    jobId: { type: String, required: true },
+    jobData: { type: Schema.Types.Mixed, required: true },
+    errorStack: { type: String, required: true },
+    failedAt: { type: Date, default: () => new Date(), required: true },
+    requeuedAt: { type: Date, default: null },
+    requeuedJobId: { type: String, default: null },
   },
-  {
-    versionKey: false,
-  },
+  { versionKey: false },
 );
 
 const DeadLetterLog =

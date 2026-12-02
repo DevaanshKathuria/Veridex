@@ -16,19 +16,16 @@ type IngestionLogModel = Model<IIngestionLog>;
 
 const IngestionLogSchema = new Schema<IIngestionLog>(
   {
-    documentId: { type: Schema.Types.ObjectId, required: true, ref: "Document" },
+    documentId: { type: Schema.Types.ObjectId, ref: "Document", required: true },
     inputType: { type: String, required: true },
     status: { type: String, enum: ["success", "failed"], required: true },
-    latencyMs: { type: Number, default: 0 },
+    latencyMs: { type: Number, default: 0, required: true },
     errorMessage: { type: String, default: null },
-    charCount: { type: Number, default: 0 },
-    sentenceCount: { type: Number, default: 0 },
-    createdAt: { type: Date, default: () => new Date() },
+    charCount: { type: Number, default: 0, required: true },
+    sentenceCount: { type: Number, default: 0, required: true },
+    createdAt: { type: Date, default: () => new Date(), required: true },
   },
-  {
-    collection: "ingestionlogs",
-    versionKey: false,
-  },
+  { collection: "ingestionlogs", versionKey: false },
 );
 
 const IngestionLog =
