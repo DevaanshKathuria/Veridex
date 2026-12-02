@@ -7,25 +7,11 @@ from hashlib import sha256
 from typing import Any
 
 import pdfplumber
-import spacy
 from fastapi import HTTPException
 from langdetect import LangDetectException, detect
 from pydantic import BaseModel, Field
 
-
-def _load_ingest_nlp() -> Any:
-    try:
-        model = spacy.load("en_core_web_sm", disable=["ner", "parser", "lemmatizer", "tagger", "textcat"])
-    except OSError:
-        model = spacy.blank("en")
-
-    if "sentencizer" not in model.pipe_names:
-        model.add_pipe("sentencizer")
-
-    return model
-
-
-nlp = _load_ingest_nlp()
+from app.nlp import get_nlp
 
 ENCODING_ARTIFACTS = {
     "\u2018": "'",
@@ -150,6 +136,7 @@ async def process_ingest(req: IngestRequest) -> IngestResponse:
 
     content_hash = sha256(cleaned_text.encode()).hexdigest()
 
+    nlp = get_nlp()
     doc = nlp(cleaned_text)
     paragraphs, boundaries = _paragraph_boundaries(cleaned_text)
 

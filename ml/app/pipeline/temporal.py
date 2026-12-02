@@ -1,33 +1,21 @@
 from datetime import datetime, timezone
 from typing import Any
 
-
-def _parse_date(value: str | None) -> datetime | None:
-    if not value:
-        return None
-
-    normalized = value.replace("Z", "+00:00")
-    try:
-        parsed = datetime.fromisoformat(normalized)
-    except ValueError:
-        return None
-
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed
+from app.nlp import parse_iso_date
 
 
 async def apply_temporal_reasoning(claim: dict[str, Any], verdict: dict[str, Any], evidence: list[dict[str, Any]]) -> dict[str, Any]:
-    time_sensitive_types = ["identity", "statistic", "causal"]
-    has_temporal_entity = any(entity.get("label") in ["DATE", "TIME", "PERSON", "ORG"] for entity in claim.get("entities", []))
-    is_time_sensitive = claim.get("claimType") in time_sensitive_types or has_temporal_entity
+    temporal_ctx = claim.get("temporalContext") or {}
+    has_temporal_marker = bool(temporal_ctx.get("rawExpression") or temporal_ctx.get("normalizedDate") or temporal_ctx.get("isRelative"))
+    has_date_entity = any(entity.get("label") in {"DATE", "TIME"} for entity in claim.get("entities", []))
+    is_time_sensitive = has_temporal_marker or has_date_entity or claim.get("claimType") == "statistic"
 
     if not is_time_sensitive:
         return {"temporalVerdict": None, "temporalReasoning": "Claim not considered temporally sensitive."}
 
     dated_evidence = []
     for item in evidence:
-        parsed_date = _parse_date(item.get("publicationDate"))
+        parsed_date = parse_iso_date(item.get("publicationDate"))
         if parsed_date:
             dated_evidence.append((parsed_date, item))
 

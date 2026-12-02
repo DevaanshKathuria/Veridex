@@ -1,31 +1,15 @@
-import asyncio
 import json
-import os
 import re
 import time
 from typing import Any
 
-import spacy
 from pydantic import BaseModel
 from vaderSentiment.vaderSentiment import SentimentIntensityAnalyzer
 
-from app.ai import AI_API_KEY, CHAT_MODEL, create_ai_client
+from app.ai import call_llm_json
+from app.nlp import get_nlp
 
 analyzer = SentimentIntensityAnalyzer()
-client = create_ai_client()
-
-
-def _load_nlp() -> Any:
-    try:
-        return spacy.load("en_core_web_sm")
-    except OSError:
-        fallback = spacy.blank("en")
-        if "sentencizer" not in fallback.pipe_names:
-            fallback.add_pipe("sentencizer")
-        return fallback
-
-
-nlp = _load_nlp()
 
 
 class ManipulationTactic(BaseModel):
@@ -48,6 +32,7 @@ class ManipulationResponse(BaseModel):
     overallManipulationScore: int
     manipulationLabel: str
     latencyMs: float
+    tokensUsed: int = 0
 
 
 FACTUAL_PATTERN = re.compile(
@@ -62,7 +47,7 @@ CITATION_PATTERN = re.compile(
 
 
 def _sentences_with_offsets(text: str) -> list[tuple[str, int, int]]:
-    doc = nlp(text)
+    doc = get_nlp()(text)
     spans: list[tuple[str, int, int]] = []
     for sentence in doc.sents:
         sentence_text = sentence.text.strip()
@@ -258,6 +243,7 @@ def detect_certainty_inflation(text: str, verdicts: list[dict[str, Any]]) -> lis
 def detect_ad_hominem(text: str) -> list[ManipulationTactic]:
     tactics: list[ManipulationTactic] = []
     negative = re.compile(r"\b(corrupt|lying|criminal|fraud|dishonest|traitor|crook)\b", re.IGNORECASE)
+    nlp = get_nlp()
     for sentence, start, end in _sentences_with_offsets(text):
         if not negative.search(sentence):
             continue
@@ -319,46 +305,33 @@ def detect_fear_appeal(text: str) -> list[ManipulationTactic]:
     return tactics
 
 
-async def detect_missing_context(text: str, claims: list[dict[str, Any]]) -> ManipulationTactic | None:
-    if not AI_API_KEY or client is None:
-        return None
+async def detect_missing_context(text: str, claims: list[dict[str, Any]]) -> tuple[ManipulationTactic | None, int]:
+    result, tokens = await call_llm_json(
+        "You are a media critic. Identify if this text omits critical context.",
+        f"TEXT: {text[:3000]}\n\nCLAIMS: {json.dumps(claims[:10])}\n\nReturn JSON: {{ missingContextDetected: bool, explanation: str, excerpt: str }}",
+        max_tokens=200,
+    )
 
-    try:
-        response = await asyncio.to_thread(
-            client.chat.completions.create,
-            model=CHAT_MODEL,
-            response_format={"type": "json_object"},
-            messages=[
-                {"role": "system", "content": "You are a media critic. Identify if this text omits critical context."},
-                {
-                    "role": "user",
-                    "content": f"TEXT: {text[:3000]}\n\nCLAIMS: {json.dumps(claims[:10])}\n\nReturn JSON: {{ missingContextDetected: bool, explanation: str, excerpt: str }}",
-                },
-            ],
-            max_tokens=200,
-        )
-        content = response.choices[0].message.content if response.choices else "{}"
-        result = json.loads(content or "{}")
-    except Exception:
-        return None
-
-    if result.get("missingContextDetected"):
+    if result and result.get("missingContextDetected"):
         excerpt = str(result.get("excerpt") or text[:100])
         offset = text.find(excerpt)
         start = max(offset, 0)
-        return _tactic(
-            "missing_context",
-            excerpt,
-            start,
-            start + len(excerpt),
-            0.7,
-            str(result.get("explanation") or "The text may omit important context."),
+        return (
+            _tactic(
+                "missing_context",
+                excerpt,
+                start,
+                start + len(excerpt),
+                0.7,
+                str(result.get("explanation") or "The text may omit important context."),
+            ),
+            tokens,
         )
-    return None
+    return None, tokens
 
 
 async def detect_manipulation(req: ManipulationRequest) -> ManipulationResponse:
-    start = time.time()
+    start = time.perf_counter()
     all_tactics: list[ManipulationTactic] = []
 
     all_tactics.extend(detect_emotional_language(req.originalText))
@@ -371,7 +344,7 @@ async def detect_manipulation(req: ManipulationRequest) -> ManipulationResponse:
     all_tactics.extend(detect_misleading_authority(req.originalText))
     all_tactics.extend(detect_fear_appeal(req.originalText))
 
-    missing_ctx = await detect_missing_context(req.originalText, req.claims)
+    missing_ctx, tokens = await detect_missing_context(req.originalText, req.claims)
     if missing_ctx:
         all_tactics.append(missing_ctx)
 
@@ -392,5 +365,6 @@ async def detect_manipulation(req: ManipulationRequest) -> ManipulationResponse:
         tacticsDetected=deduped,
         overallManipulationScore=overall,
         manipulationLabel=label,
-        latencyMs=(time.time() - start) * 1000,
+        latencyMs=(time.perf_counter() - start) * 1000,
+        tokensUsed=tokens,
     )

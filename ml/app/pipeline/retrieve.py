@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import time
-from datetime import datetime, timedelta, timezone
-from typing import Any, TYPE_CHECKING
+from datetime import timedelta
+from typing import Any
 
 import numpy as np
 from elasticsearch import AsyncElasticsearch
@@ -24,79 +25,39 @@ from app.cache import (
     set_embedding_cache,
     set_retrieval_cache,
 )
+from app.nlp import get_dense_model, get_nli_pipeline, get_reranker, parse_iso_date
 
-if TYPE_CHECKING:
-    from sentence_transformers import CrossEncoder, SentenceTransformer
-
+logger = logging.getLogger("veridex.ml.retrieve")
 
 ELASTICSEARCH_URL = os.environ.get("ELASTICSEARCH_URL", "http://localhost:9200")
 PINECONE_API_KEY = os.environ.get("PINECONE_API_KEY", "")
 PINECONE_INDEX_NAME = os.environ.get("PINECONE_INDEX_NAME", "veridex-kb")
 external_embeddings_enabled = bool(AI_API_KEY and EMBEDDING_PROVIDER in {"openai", "gemini"})
 
-
-def _load_dense_model() -> SentenceTransformer | None:
-    try:
-        from sentence_transformers import SentenceTransformer
-
-        return SentenceTransformer("all-MiniLM-L6-v2")
-    except Exception:
-        return None
+_es_client: AsyncElasticsearch | None = None
+_pinecone_index: Any = None
 
 
-def _load_reranker() -> CrossEncoder | None:
-    try:
-        from sentence_transformers import CrossEncoder
-
-        return CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
-    except Exception:
-        return None
+def get_es_client() -> AsyncElasticsearch:
+    global _es_client
+    if _es_client is None:
+        _es_client = AsyncElasticsearch([ELASTICSEARCH_URL])
+    return _es_client
 
 
-def _load_nli_pipeline() -> Any:
-    # BART-MNLI is substantially larger than the retrieval and reranking models
-    # combined. Keep it opt-in so the default Docker stack can run reliably on
-    # memory-constrained hosts; GPT verification remains the final judge.
-    if os.environ.get("ENABLE_LOCAL_NLI", "false").lower() not in {"1", "true", "yes"}:
-        return None
-    try:
-        from transformers import pipeline as hf_pipeline
-
-        return hf_pipeline("zero-shot-classification", model="facebook/bart-large-mnli")
-    except Exception:
-        return None
+def get_pinecone_index() -> Any:
+    global _pinecone_index
+    if _pinecone_index is None and PINECONE_API_KEY and PINECONE_INDEX_NAME:
+        pc = Pinecone(api_key=PINECONE_API_KEY)
+        _pinecone_index = pc.Index(PINECONE_INDEX_NAME)
+    return _pinecone_index
 
 
-dense_model: "SentenceTransformer | None" = None
-reranker: "CrossEncoder | None" = None
-nli_pipeline: Any = None
-_dense_model_loaded = False
-_reranker_loaded = False
-_nli_pipeline_loaded = False
-
-
-def _get_dense_model() -> SentenceTransformer | None:
-    global dense_model, _dense_model_loaded
-    if not _dense_model_loaded:
-        dense_model = _load_dense_model()
-        _dense_model_loaded = True
-    return dense_model
-
-
-def _get_reranker() -> CrossEncoder | None:
-    global reranker, _reranker_loaded
-    if not _reranker_loaded:
-        reranker = _load_reranker()
-        _reranker_loaded = True
-    return reranker
-
-
-def _get_nli_pipeline() -> Any:
-    global nli_pipeline, _nli_pipeline_loaded
-    if not _nli_pipeline_loaded:
-        nli_pipeline = _load_nli_pipeline()
-        _nli_pipeline_loaded = True
-    return nli_pipeline
+async def close_retrieval_clients() -> None:
+    global _es_client
+    if _es_client is not None:
+        await _es_client.close()
+        _es_client = None
 
 
 class EvidenceChunkDTO(BaseModel):
@@ -116,6 +77,16 @@ class EvidenceChunkDTO(BaseModel):
     highlightSpans: list[dict[str, int]] = Field(default_factory=list)
 
 
+class ClaimRetrievalStats(BaseModel):
+    denseResults: int = 0
+    bm25Results: int = 0
+    fusedResults: int = 0
+    rerankedResults: int = 0
+    rerankerLatencyMs: float = 0.0
+    cacheHit: bool = False
+    latencyMs: float = 0.0
+
+
 class RetrieveRequest(BaseModel):
     claims: list[dict[str, Any]]
     strategy: str = "hybrid_reranked"
@@ -125,29 +96,15 @@ class RetrieveRequest(BaseModel):
 
 class RetrieveResponse(BaseModel):
     evidenceMap: dict[str, list[EvidenceChunkDTO]]
+    claimStats: dict[str, ClaimRetrievalStats] = Field(default_factory=dict)
     latencyMs: float
     strategyUsed: str
-
-
-def _parse_date(value: str | None) -> datetime | None:
-    if not value:
-        return None
-
-    normalized = value.replace("Z", "+00:00")
-    try:
-        parsed = datetime.fromisoformat(normalized)
-    except ValueError:
-        return None
-
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed
 
 
 def _build_pinecone_filter(claim: dict[str, Any], req: RetrieveRequest) -> dict[str, Any]:
     filter_dict: dict[str, Any] = {"language": {"$eq": "en"}}
     normalized_date = claim.get("temporalContext", {}).get("normalizedDate") or req.claimDate
-    parsed = _parse_date(normalized_date)
+    parsed = parse_iso_date(normalized_date)
     if not parsed:
         return filter_dict
 
@@ -157,7 +114,7 @@ def _build_pinecone_filter(claim: dict[str, Any], req: RetrieveRequest) -> dict[
     return filter_dict
 
 
-async def _encode_text(text: str) -> list[float]:
+async def _encode_text(text: str, task_type: str = "RETRIEVAL_QUERY") -> list[float]:
     embedding_model_key = (
         f"{EMBEDDING_PROVIDER}:{EMBEDDING_MODEL}:{EMBEDDING_DIMENSIONS}"
         if external_embeddings_enabled
@@ -168,29 +125,26 @@ async def _encode_text(text: str) -> list[float]:
         return cached
 
     if external_embeddings_enabled:
-        encoded = await asyncio.to_thread(embed_text, text, "RETRIEVAL_QUERY")
+        encoded = await asyncio.to_thread(embed_text, text, task_type)
         if encoded is None:
             return []
     else:
-        # Local fallback is useful for development only. A Pinecone index must
-        # always be seeded with the same embedding provider/model used here.
-        model = _get_dense_model()
+        model = get_dense_model()
         if model is None:
             return []
         vector = await asyncio.to_thread(model.encode, text)
-        if hasattr(vector, "tolist"):
-            encoded = vector.tolist()
-        else:
-            encoded = list(vector)
+        encoded = vector.tolist() if hasattr(vector, "tolist") else list(vector)
+
     await set_embedding_cache(text, encoded, embedding_model_key)
     return encoded
 
 
 async def _pinecone_query(claim_text: str, claim: dict[str, Any], req: RetrieveRequest) -> list[dict[str, Any]]:
-    if not PINECONE_API_KEY or not PINECONE_INDEX_NAME:
+    index = get_pinecone_index()
+    if index is None:
         return []
 
-    embedding = await _encode_text(claim_text)
+    embedding = await _encode_text(claim_text, "RETRIEVAL_QUERY")
     if not embedding:
         return []
 
@@ -198,20 +152,17 @@ async def _pinecone_query(claim_text: str, claim: dict[str, Any], req: RetrieveR
     if claim.get("temporalContext", {}).get("normalizedDate") and req.strategy != "dense_only":
         filter_dict = _build_pinecone_filter(claim, req)
 
-    def run_query() -> Any:
-        pc = Pinecone(api_key=PINECONE_API_KEY)
-        index = pc.Index(PINECONE_INDEX_NAME)
-        return index.query(
+    try:
+        results = await asyncio.to_thread(
+            index.query,
             vector=embedding,
             top_k=15,
             include_metadata=True,
             filter=filter_dict or None,
             namespace="kb-v1",
         )
-
-    try:
-        results = await asyncio.to_thread(run_query)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Pinecone query failed: %s", exc)
         return []
 
     dense_results: list[dict[str, Any]] = []
@@ -225,7 +176,7 @@ async def _pinecone_query(claim_text: str, claim: dict[str, Any], req: RetrieveR
                 "sourceType": metadata.get("sourceType", ""),
                 "sourceUrl": metadata.get("sourceUrl", ""),
                 "reliabilityTier": int(metadata.get("reliabilityTier", 4)),
-                "publicationDate": metadata.get("publicationDate"),
+                "publicationDate": metadata.get("publicationDate") or None,
                 "denseScore": float(getattr(match, "score", 0.0) or 0.0),
                 "bm25Score": 0.0,
                 "rank": i + 1,
@@ -253,9 +204,10 @@ async def _bm25_query(claim_text: str, claim: dict[str, Any]) -> list[dict[str, 
             es_query["query"]["bool"]["minimum_should_match"] = 0
 
     try:
-        async with AsyncElasticsearch([ELASTICSEARCH_URL]) as es:
-            es_results = await es.search(index="veridex-evidence", body=es_query)
-    except Exception:
+        es = get_es_client()
+        es_results = await es.search(index="veridex-evidence", body=es_query)
+    except Exception as exc:
+        logger.warning("Elasticsearch BM25 query failed: %s", exc)
         return []
 
     bm25_results: list[dict[str, Any]] = []
@@ -269,7 +221,7 @@ async def _bm25_query(claim_text: str, claim: dict[str, Any]) -> list[dict[str, 
                 "sourceType": source.get("sourceType", ""),
                 "sourceUrl": source.get("sourceUrl", ""),
                 "reliabilityTier": int(source.get("reliabilityTier", 4)),
-                "publicationDate": source.get("publicationDate"),
+                "publicationDate": source.get("publicationDate") or None,
                 "denseScore": 0.0,
                 "bm25Score": float(hit.get("_score", 0.0) or 0.0),
                 "rank": i + 1,
@@ -310,8 +262,9 @@ def _fuse_results(
     return sorted(all_chunks.values(), key=lambda item: item["rrfScore"], reverse=True)[:20]
 
 
-async def _rerank_chunks(claim_text: str, chunks: list[dict[str, Any]], strategy: str) -> list[dict[str, Any]]:
-    active_reranker = _get_reranker() if strategy == "hybrid_reranked" and chunks else None
+async def _rerank_chunks(claim_text: str, chunks: list[dict[str, Any]], strategy: str) -> tuple[list[dict[str, Any]], float]:
+    rerank_start = time.perf_counter()
+    active_reranker = get_reranker() if strategy == "hybrid_reranked" and chunks else None
     if active_reranker is not None:
         pairs = [(claim_text, chunk["chunkText"]) for chunk in chunks]
         try:
@@ -322,16 +275,19 @@ async def _rerank_chunks(claim_text: str, chunks: list[dict[str, Any]], strategy
         for index, chunk in enumerate(chunks):
             chunk["rerankerScore"] = float(scores[index])
         chunks.sort(key=lambda item: item["rerankerScore"], reverse=True)
-        return chunks
+        return chunks, (time.perf_counter() - rerank_start) * 1000
 
     for chunk in chunks:
         chunk["rerankerScore"] = float(chunk.get("denseScore") or chunk.get("bm25Score") or chunk.get("rrfScore", 0.0))
-    return chunks
+    return chunks, (time.perf_counter() - rerank_start) * 1000
 
 
 async def _diversify_chunks(chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    active_dense_model = _get_dense_model() if chunks else None
-    if active_dense_model is None:
+    if not chunks:
+        return []
+
+    active_dense_model = None if external_embeddings_enabled else get_dense_model()
+    if not external_embeddings_enabled and active_dense_model is None:
         return chunks[:6]
 
     selected: list[dict[str, Any]] = []
@@ -339,14 +295,19 @@ async def _diversify_chunks(chunks: list[dict[str, Any]]) -> list[dict[str, Any]
 
     for chunk in chunks:
         try:
-            embedding = await asyncio.to_thread(active_dense_model.encode, chunk["chunkText"])
+            if external_embeddings_enabled:
+                raw_vec = await _encode_text(chunk["chunkText"], "RETRIEVAL_DOCUMENT")
+                if not raw_vec:
+                    raise ValueError("Empty embedding")
+            else:
+                raw_vec = await asyncio.to_thread(active_dense_model.encode, chunk["chunkText"])
         except Exception:
             selected.append(chunk)
             if len(selected) == 6:
                 break
             continue
 
-        emb = np.array(embedding, dtype=np.float32)
+        emb = np.array(raw_vec, dtype=np.float32)
         too_similar = False
         for selected_embedding in selected_embeddings:
             denominator = float(np.linalg.norm(emb) * np.linalg.norm(selected_embedding))
@@ -370,7 +331,7 @@ async def _apply_nli(claim_text: str, chunks: list[dict[str, Any]]) -> list[dict
     if not chunks:
         return chunks
 
-    active_nli_pipeline = _get_nli_pipeline()
+    active_nli_pipeline = get_nli_pipeline()
     if active_nli_pipeline is None:
         for chunk in chunks:
             chunk["nliStance"] = "neutral"
@@ -401,30 +362,39 @@ async def _apply_nli(claim_text: str, chunks: list[dict[str, Any]]) -> list[dict
 
 
 async def retrieve_evidence(req: RetrieveRequest) -> RetrieveResponse:
-    async def retrieve_for_claim(claim: dict[str, Any]) -> tuple[str, list[EvidenceChunkDTO]]:
+    async def retrieve_for_claim(claim: dict[str, Any]) -> tuple[str, list[EvidenceChunkDTO], ClaimRetrievalStats]:
+        claim_start = time.perf_counter()
         claim_id = str(claim["claimId"])
         claim_text = str(claim.get("normalizedClaim") or claim.get("claimText") or "")
+        date_scope = claim.get("temporalContext", {}).get("normalizedDate") or req.claimDate or "none"
 
         retrieval_cache_key = (
-            f"{req.strategy}:openai:{EMBEDDING_MODEL}:{EMBEDDING_DIMENSIONS}:"
-            f"nli={os.environ.get('ENABLE_LOCAL_NLI', 'false').lower()}"
+            f"{req.strategy}:{EMBEDDING_PROVIDER}:{EMBEDDING_MODEL}:{EMBEDDING_DIMENSIONS}:"
+            f"nli={os.environ.get('ENABLE_LOCAL_NLI', 'false').lower()}:date={date_scope}:win={req.windowDays}"
         )
         cached = await get_retrieval_cache(claim_text, retrieval_cache_key)
-        if cached:
-            return claim_id, [EvidenceChunkDTO(**chunk) for chunk in cached]
+        if cached is not None:
+            chunks = [EvidenceChunkDTO(**chunk) for chunk in cached]
+            return (
+                claim_id,
+                chunks,
+                ClaimRetrievalStats(
+                    rerankedResults=len(chunks),
+                    cacheHit=True,
+                    latencyMs=(time.perf_counter() - claim_start) * 1000,
+                ),
+            )
 
-        dense_results: list[dict[str, Any]] = []
-        bm25_results: list[dict[str, Any]] = []
+        run_dense = req.strategy in {"dense_only", "hybrid", "hybrid_reranked"}
+        run_bm25 = req.strategy in {"bm25_only", "hybrid", "hybrid_reranked"}
 
-        if req.strategy in {"dense_only", "hybrid", "hybrid_reranked"}:
-            dense_results = await _pinecone_query(claim_text, claim, req)
-
-        if req.strategy in {"bm25_only", "hybrid", "hybrid_reranked"}:
-            bm25_results = await _bm25_query(claim_text, claim)
+        dense_task = _pinecone_query(claim_text, claim, req) if run_dense else asyncio.sleep(0, result=[])
+        bm25_task = _bm25_query(claim_text, claim) if run_bm25 else asyncio.sleep(0, result=[])
+        dense_results, bm25_results = await asyncio.gather(dense_task, bm25_task)
 
         fused = _fuse_results(dense_results, bm25_results, req.strategy)
-        fused = await _rerank_chunks(claim_text, fused, req.strategy)
-        selected = await _diversify_chunks(fused)
+        reranked, reranker_ms = await _rerank_chunks(claim_text, fused, req.strategy)
+        selected = await _diversify_chunks(reranked)
         selected = await _apply_nli(claim_text, selected)
 
         evidence_chunks = [
@@ -438,13 +408,27 @@ async def retrieve_evidence(req: RetrieveRequest) -> RetrieveResponse:
             for chunk in selected
         ]
         await set_retrieval_cache(claim_text, retrieval_cache_key, [chunk.model_dump() for chunk in evidence_chunks])
-        return claim_id, evidence_chunks
+        return (
+            claim_id,
+            evidence_chunks,
+            ClaimRetrievalStats(
+                denseResults=len(dense_results),
+                bm25Results=len(bm25_results),
+                fusedResults=len(fused),
+                rerankedResults=len(evidence_chunks),
+                rerankerLatencyMs=reranker_ms,
+                cacheHit=False,
+                latencyMs=(time.perf_counter() - claim_start) * 1000,
+            ),
+        )
 
-    start = time.time()
+    start = time.perf_counter()
     results = await asyncio.gather(*[retrieve_for_claim(claim) for claim in req.claims])
-    evidence_map = {claim_id: chunks for claim_id, chunks in results}
+    evidence_map = {claim_id: chunks for claim_id, chunks, _stats in results}
+    claim_stats = {claim_id: stats for claim_id, _chunks, stats in results}
     return RetrieveResponse(
         evidenceMap=evidence_map,
-        latencyMs=(time.time() - start) * 1000,
+        claimStats=claim_stats,
+        latencyMs=(time.perf_counter() - start) * 1000,
         strategyUsed=req.strategy,
     )

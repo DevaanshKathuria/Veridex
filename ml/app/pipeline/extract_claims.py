@@ -1,6 +1,5 @@
 import asyncio
 import json
-import os
 import re
 import time
 import uuid
@@ -8,33 +7,18 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-import spacy
 from pydantic import BaseModel
 
-from app.ai import AI_API_KEY, CHAT_MODEL, create_ai_client
+from app.ai import call_llm_json
 from app.cache import get_embedding_cache, get_norm_cache, set_embedding_cache, set_norm_cache
-
-
-def _load_extract_nlp() -> Any:
-    try:
-        return spacy.load("en_core_web_sm")
-    except OSError:
-        fallback = spacy.blank("en")
-        if "sentencizer" not in fallback.pipe_names:
-            fallback.add_pipe("sentencizer")
-        return fallback
-
-
-nlp = _load_extract_nlp()
-client = create_ai_client()
-_embedder: Any = None
+from app.nlp import get_dense_model, get_nlp
+from app.pipeline.numerical import extract_numerical_values as extract_regex_numerical_values
 
 RELATIVE_TEMPORAL_PATTERN = re.compile(
     r"\b(last quarter|last month|last year|this quarter|this year|recently|yesterday|today|tomorrow|currently|now)\b",
     re.IGNORECASE,
 )
 YEAR_PATTERN = re.compile(r"\b(19|20)\d{2}\b")
-NUMBER_PATTERN = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
 
 
 class TemporalContext(BaseModel):
@@ -94,6 +78,7 @@ class ExtractResponse(BaseModel):
     totalSentences: int
     factualSentences: int
     extractionLatencyMs: float
+    tokensUsed: int = 0
 
 
 @dataclass
@@ -102,23 +87,6 @@ class PendingClaim:
     claim_type: str
     extraction_confidence: float
     sentence: dict[str, Any]
-
-
-def _get_embedder() -> Any:
-    global _embedder
-    if _embedder is None:
-        from sentence_transformers import SentenceTransformer
-
-        _embedder = SentenceTransformer("all-MiniLM-L6-v2")
-    return _embedder
-
-
-def _clean_json_payload(payload: str) -> dict[str, Any]:
-    stripped = payload.strip()
-    if stripped.startswith("```"):
-        stripped = re.sub(r"^```(?:json)?\s*", "", stripped)
-        stripped = re.sub(r"\s*```$", "", stripped)
-    return json.loads(stripped)
 
 
 def _heuristic_sentence_label(sentence: str) -> tuple[str, float]:
@@ -151,49 +119,21 @@ def _heuristic_claim_type(text: str) -> str:
     return "identity"
 
 
-async def _call_openai_json(system_prompt: str, user_prompt: str) -> dict[str, Any] | None:
-    if not AI_API_KEY or client is None:
-        return None
+async def _classify_sentences(sentences: list[dict[str, Any]], semaphore: asyncio.Semaphore) -> tuple[list[dict[str, Any]], int]:
+    batches = [sentences[start : start + 10] for start in range(0, len(sentences), 10)]
 
-    try:
-        response = await asyncio.to_thread(
-            client.chat.completions.create,
-            model=CHAT_MODEL,
-            response_format={"type": "json_object"},
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        )
-    except Exception:
-        return None
+    async def classify_batch(batch: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+        async with semaphore:
+            user_prompt = json.dumps(
+                {"sentences": [{"index": item["index"], "text": item["text"]} for item in batch]}
+            )
+            payload, tokens = await call_llm_json(
+                "Classify each sentence as: factual, opinion, rhetorical, background, or quote. "
+                "Return JSON: { classifications: [{ index: int, label: str, confidence: float }] }",
+                user_prompt,
+            )
 
-    content = response.choices[0].message.content if response.choices else None
-    if not content:
-        return None
-
-    try:
-        return _clean_json_payload(content)
-    except json.JSONDecodeError:
-        return None
-
-
-async def _classify_sentences(sentences: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    factual_sentences: list[dict[str, Any]] = []
-
-    for start in range(0, len(sentences), 10):
-        batch = sentences[start : start + 10]
-        user_prompt = json.dumps(
-            {
-                "sentences": [{"index": item["index"], "text": item["text"]} for item in batch],
-            }
-        )
-        payload = await _call_openai_json(
-            "Classify each sentence as: factual, opinion, rhetorical, background, or quote. "
-            "Return JSON: { classifications: [{ index: int, label: str, confidence: float }] }",
-            user_prompt,
-        )
-
+        matched: list[dict[str, Any]] = []
         if payload and isinstance(payload.get("classifications"), list):
             by_index = {
                 int(entry["index"]): {
@@ -206,15 +146,22 @@ async def _classify_sentences(sentences: list[dict[str, Any]]) -> list[dict[str,
             for sentence in batch:
                 classification = by_index.get(sentence["index"])
                 if classification and classification["label"] == "factual":
-                    factual_sentences.append(sentence)
-            continue
+                    matched.append(sentence)
+            return matched, tokens
 
         for sentence in batch:
             label, confidence = _heuristic_sentence_label(sentence["text"])
             if label == "factual":
-                factual_sentences.append({**sentence, "classificationConfidence": confidence})
+                matched.append({**sentence, "classificationConfidence": confidence})
+        return matched, tokens
 
-    return factual_sentences
+    results = await asyncio.gather(*[classify_batch(batch) for batch in batches])
+    factual_sentences: list[dict[str, Any]] = []
+    total_tokens = 0
+    for batch_matches, tokens in results:
+        factual_sentences.extend(batch_matches)
+        total_tokens += tokens
+    return factual_sentences, total_tokens
 
 
 def _context_for_sentence(sentences: list[dict[str, Any]], current_position: int) -> str:
@@ -228,35 +175,38 @@ def _context_for_sentence(sentences: list[dict[str, Any]], current_position: int
 
 
 async def _extract_claim_batch(
-    factual_sentences: list[dict[str, Any]], all_sentences: list[dict[str, Any]]
-) -> list[PendingClaim]:
-    claims: list[PendingClaim] = []
+    factual_sentences: list[dict[str, Any]],
+    all_sentences: list[dict[str, Any]],
+    semaphore: asyncio.Semaphore,
+) -> tuple[list[PendingClaim], int]:
     sentence_positions = {int(sentence["index"]): position for position, sentence in enumerate(all_sentences)}
 
-    for sentence in factual_sentences:
+    async def extract_one(sentence: dict[str, Any]) -> tuple[list[PendingClaim], int]:
         sentence_index = int(sentence["index"])
         sentence_position = sentence_positions.get(sentence_index, sentence_index)
-        payload = await _call_openai_json(
-            "Extract all atomic factual claims from this sentence. "
-            "CRITICAL: Decompose compound claims. 'X did A and B' -> two separate claims. "
-            "Each claim must be self-contained and verifiable. "
-            "Return JSON: { claims: [{ text: str, type: str, confidence: float }] } "
-            "Types: statistic, historical, scientific, causal, identity, comparative",
-            json.dumps(
-                {
-                    "sentence": sentence["text"],
-                    "context": _context_for_sentence(all_sentences, sentence_position),
-                }
-            ),
-        )
+        async with semaphore:
+            payload, tokens = await call_llm_json(
+                "Extract all atomic factual claims from this sentence. "
+                "CRITICAL: Decompose compound claims. 'X did A and B' -> two separate claims. "
+                "Each claim must be self-contained and verifiable. "
+                "Return JSON: { claims: [{ text: str, type: str, confidence: float }] } "
+                "Types: statistic, historical, scientific, causal, identity, comparative",
+                json.dumps(
+                    {
+                        "sentence": sentence["text"],
+                        "context": _context_for_sentence(all_sentences, sentence_position),
+                    }
+                ),
+            )
 
         extracted = payload.get("claims") if payload else None
         if isinstance(extracted, list):
+            out: list[PendingClaim] = []
             for item in extracted:
                 claim_text = str(item.get("text", "")).strip()
                 if not claim_text:
                     continue
-                claims.append(
+                out.append(
                     PendingClaim(
                         claim_text=claim_text,
                         claim_type=str(item.get("type") or _heuristic_claim_type(claim_text)),
@@ -264,18 +214,24 @@ async def _extract_claim_batch(
                         sentence=sentence,
                     )
                 )
-            continue
+            return out, tokens
 
-        claims.append(
+        return [
             PendingClaim(
                 claim_text=sentence["text"].strip(),
                 claim_type=_heuristic_claim_type(sentence["text"]),
                 extraction_confidence=0.65,
                 sentence=sentence,
             )
-        )
+        ], tokens
 
-    return claims
+    results = await asyncio.gather(*[extract_one(sentence) for sentence in factual_sentences])
+    claims: list[PendingClaim] = []
+    total_tokens = 0
+    for item_claims, tokens in results:
+        claims.extend(item_claims)
+        total_tokens += tokens
+    return claims, total_tokens
 
 
 def _extract_temporal_context(doc: Any) -> TemporalContext:
@@ -302,31 +258,6 @@ def _extract_temporal_context(doc: Any) -> TemporalContext:
     return TemporalContext(rawExpression=None, normalizedDate=None, isRelative=False)
 
 
-def _extract_numerical_values(doc: Any) -> list[NumericalValue]:
-    values: list[NumericalValue] = []
-    for ent in getattr(doc, "ents", []):
-        if ent.label_ not in {"CARDINAL", "PERCENT", "MONEY", "QUANTITY"}:
-            continue
-
-        number_match = NUMBER_PATTERN.search(ent.text)
-        if not number_match:
-            continue
-
-        raw_number = number_match.group(0).replace(",", "")
-        unit = ent.text[number_match.end() :].strip()
-        if ent.label_ == "PERCENT" and "%" in ent.text and "%" not in unit:
-            unit = "%"
-
-        try:
-            value = float(raw_number)
-        except ValueError:
-            continue
-
-        values.append(NumericalValue(value=value, unit=unit, rawText=ent.text))
-
-    return values
-
-
 def _extract_spo(doc: Any) -> SPO:
     root = next((token for token in doc if token.dep_ == "ROOT"), None)
     subject = next((token.subtree for token in doc if token.dep_ in {"nsubj", "nsubjpass", "csubj"}), None)
@@ -351,39 +282,42 @@ def _extract_spo(doc: Any) -> SPO:
     )
 
 
-async def _normalize_claim(claim_text: str) -> str:
+async def _normalize_claim(claim_text: str, semaphore: asyncio.Semaphore) -> tuple[str, int]:
     cached = await get_norm_cache(claim_text)
     if cached:
-        return cached
+        return cached, 0
 
-    payload = await _call_openai_json(
-        "Normalize this claim: resolve pronouns, normalize tense to present/past, "
-        "lowercase entity names. Return JSON: { normalized: str }",
-        json.dumps({"claim": claim_text}),
-    )
+    async with semaphore:
+        payload, tokens = await call_llm_json(
+            "Normalize this claim: resolve pronouns, normalize tense to present/past, "
+            "lowercase entity names. Return JSON: { normalized: str }",
+            json.dumps({"claim": claim_text}),
+        )
     normalized = str(payload.get("normalized")).strip() if payload and payload.get("normalized") else claim_text.lower().strip()
     await set_norm_cache(claim_text, normalized)
-    return normalized
+    return normalized, tokens
 
 
-async def _embedding_for_text(text: str) -> list[float]:
+async def _embedding_for_text(text: str) -> list[float] | None:
     model_key = "sentence-transformers:all-MiniLM-L6-v2:384"
     cached = await get_embedding_cache(text, model_key)
     if cached:
         return cached
 
-    embedder = _get_embedder()
+    embedder = get_dense_model()
+    if embedder is None:
+        return None
     vector = await asyncio.to_thread(embedder.encode, text, convert_to_numpy=True)
     vector_list = vector.tolist()
     await set_embedding_cache(text, vector_list, model_key)
     return vector_list
 
 
-def _deduplicate_claims(claims: list[ClaimDTO], embeddings: list[list[float]]) -> list[ClaimDTO]:
-    if len(claims) <= 1:
+def _deduplicate_claims(claims: list[ClaimDTO], embeddings: list[list[float] | None]) -> list[ClaimDTO]:
+    if len(claims) <= 1 or any(item is None for item in embeddings):
         return claims
 
-    matrix = np.array(embeddings, dtype=np.float32)
+    matrix = np.array([item for item in embeddings if item is not None], dtype=np.float32)
     norms = np.linalg.norm(matrix, axis=1, keepdims=True)
     normalized = matrix / np.clip(norms, a_min=1e-12, a_max=None)
     similarity_matrix = normalized @ normalized.T
@@ -405,20 +339,28 @@ def _deduplicate_claims(claims: list[ClaimDTO], embeddings: list[list[float]]) -
 
 async def extract_claims(req: ExtractRequest) -> ExtractResponse:
     start = time.perf_counter()
+    semaphore = asyncio.Semaphore(5)
+    nlp = get_nlp()
     sentences = req.sentences
-    factual_sentences = await _classify_sentences(sentences)
-    pending_claims = await _extract_claim_batch(factual_sentences, sentences)
+
+    factual_sentences, classify_tokens = await _classify_sentences(sentences, semaphore)
+    pending_claims, extract_tokens = await _extract_claim_batch(factual_sentences, sentences, semaphore)
+
+    norm_results = await asyncio.gather(*[_normalize_claim(pending.claim_text, semaphore) for pending in pending_claims])
+    norm_tokens = sum(tokens for _, tokens in norm_results)
 
     claim_dtos: list[ClaimDTO] = []
-    for pending in pending_claims:
+    for pending, (normalized_claim, _) in zip(pending_claims, norm_results):
         claim_doc = nlp(pending.claim_text)
-        normalized_claim = await _normalize_claim(pending.claim_text)
         entities = [
             Entity(text=ent.text, label=ent.label_, start=ent.start_char, end=ent.end_char)
             for ent in getattr(claim_doc, "ents", [])
         ]
         temporal_context = _extract_temporal_context(claim_doc)
-        numerical_values = _extract_numerical_values(claim_doc)
+        numerical_values = [
+            NumericalValue(value=item["value"], unit=item["unit"], rawText=item["rawText"])
+            for item in extract_regex_numerical_values(pending.claim_text)
+        ]
         spo = _extract_spo(claim_doc)
         source_span = SourceSpan(
             sentenceIndex=int(pending.sentence["index"]),
@@ -442,8 +384,8 @@ async def extract_claims(req: ExtractRequest) -> ExtractResponse:
             )
         )
 
-    embeddings = [await _embedding_for_text(claim.normalizedClaim) for claim in claim_dtos]
-    deduplicated_claims = _deduplicate_claims(claim_dtos, embeddings)
+    embeddings = await asyncio.gather(*[_embedding_for_text(claim.normalizedClaim) for claim in claim_dtos])
+    deduplicated_claims = _deduplicate_claims(claim_dtos, list(embeddings))
 
     return ExtractResponse(
         documentId=req.documentId,
@@ -451,4 +393,5 @@ async def extract_claims(req: ExtractRequest) -> ExtractResponse:
         totalSentences=len(sentences),
         factualSentences=len(factual_sentences),
         extractionLatencyMs=(time.perf_counter() - start) * 1000,
+        tokensUsed=classify_tokens + extract_tokens + norm_tokens,
     )

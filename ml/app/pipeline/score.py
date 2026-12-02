@@ -1,16 +1,14 @@
-import asyncio
 import json
-import os
 import time
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
-from app.ai import AI_API_KEY, CHAT_MODEL, create_ai_client
+from app.ai import call_llm_text
 
 WEIGHTS_PATH = Path(__file__).resolve().parent.parent / "config" / "scoring_weights.json"
-client = create_ai_client()
+TIER_WEIGHTS = {1: 1.0, 2: 0.8, 3: 0.6, 4: 0.3}
 weights: dict[str, float] = {}
 
 
@@ -27,6 +25,7 @@ class ScoreResponse(BaseModel):
     scoreBreakdown: dict[str, float]
     summary: str
     latencyMs: float
+    tokensUsed: int = 0
 
 
 DEFAULT_WEIGHTS = {
@@ -66,42 +65,21 @@ def write_weights(updated_weights: dict[str, Any]) -> dict[str, float]:
     return reload_weights()
 
 
-def _verdict_value(verdict: dict[str, Any], key: str, default: Any = None) -> Any:
-    return verdict.get(key, default)
-
-
-async def _build_summary(final_score: int, label: str, verified: float, false_: float, manipulation_label: str) -> str:
+async def _build_summary(final_score: int, label: str, verified: float, false_: float, manipulation_label: str) -> tuple[str, int]:
     fallback = (
         f"The analysis received a {label.lower()} credibility score of {final_score}/100. "
         f"{int(verified * 100)}% of analyzed claims were verified, {int(false_ * 100)}% were false, and manipulation was rated {manipulation_label}."
     )
-    if not AI_API_KEY or client is None:
-        return fallback
-
-    try:
-        summary_response = await asyncio.to_thread(
-            client.chat.completions.create,
-            model=CHAT_MODEL,
-            messages=[
-                {
-                    "role": "system",
-                    "content": "Write a 2-sentence credibility summary for a fact-check report. Be precise and neutral.",
-                },
-                {
-                    "role": "user",
-                    "content": f"Score: {final_score}/100 ({label}). Verified: {int(verified * 100)}%, False: {int(false_ * 100)}%, Manipulation: {manipulation_label}. Summarize.",
-                },
-            ],
-            max_tokens=100,
-        )
-        content = summary_response.choices[0].message.content if summary_response.choices else ""
-        return content.strip() or fallback
-    except Exception:
-        return fallback
+    content, tokens = await call_llm_text(
+        "Write a 2-sentence credibility summary for a fact-check report. Be precise and neutral.",
+        f"Score: {final_score}/100 ({label}). Verified: {int(verified * 100)}%, False: {int(false_ * 100)}%, Manipulation: {manipulation_label}. Summarize.",
+        max_tokens=100,
+    )
+    return content or fallback, tokens
 
 
 async def calculate_score(req: ScoreRequest) -> ScoreResponse:
-    start = time.time()
+    start = time.perf_counter()
     w = reload_weights()
 
     total = len(req.verdicts)
@@ -110,25 +88,32 @@ async def calculate_score(req: ScoreRequest) -> ScoreResponse:
             credibilityScore=0,
             confidenceBand=15,
             credibilityLabel="Very Low",
-            scoreBreakdown={},
+            scoreBreakdown={
+                "verifiedRatioContribution": 0,
+                "evidenceQualityContribution": 0,
+                "manipulationPenaltyApplied": 0,
+                "retrievalSufficiencyFactor": 0,
+            },
             summary="No claims could be analyzed.",
-            latencyMs=(time.time() - start) * 1000,
+            latencyMs=(time.perf_counter() - start) * 1000,
         )
 
-    verified = sum(1 for v in req.verdicts if _verdict_value(v, "verdict") == "VERIFIED") / total
-    disputed = sum(1 for v in req.verdicts if _verdict_value(v, "verdict") == "DISPUTED") / total
-    false_ = sum(1 for v in req.verdicts if _verdict_value(v, "verdict") == "FALSE") / total
-    unsupported = sum(1 for v in req.verdicts if _verdict_value(v, "verdict") == "UNSUPPORTED") / total
-    insufficient = sum(1 for v in req.verdicts if _verdict_value(v, "verdict") == "INSUFFICIENT_EVIDENCE") / total
+    verified = sum(1 for v in req.verdicts if v.get("verdict") == "VERIFIED") / total
+    disputed = sum(1 for v in req.verdicts if v.get("verdict") == "DISPUTED") / total
+    false_ = sum(1 for v in req.verdicts if v.get("verdict") == "FALSE") / total
+    unsupported = sum(1 for v in req.verdicts if v.get("verdict") == "UNSUPPORTED") / total
+    insufficient = sum(1 for v in req.verdicts if v.get("verdict") == "INSUFFICIENT_EVIDENCE") / total
 
-    avg_confidence = sum(float(_verdict_value(v, "confidence", 0)) for v in req.verdicts) / total
+    avg_confidence = sum(float(v.get("confidence", 0)) for v in req.verdicts) / total
 
-    all_tiers: list[float] = []
+    # Tier 1 is the highest-reliability source (1.0) and Tier 4 is the lowest (0.3).
+    tier_scores: list[float] = []
     for claim in req.claims:
         for evidence in claim.get("supportingEvidence", []) + claim.get("contradictingEvidence", []):
-            all_tiers.append(float(evidence.get("reliabilityTier", 4)))
-    avg_evidence_quality = (sum(all_tiers) / len(all_tiers) / 4) if all_tiers else 0.5
-    avg_evidence_quality = min(max(avg_evidence_quality, 0), 1)
+            tier = int(evidence.get("reliabilityTier", 4))
+            tier_scores.append(TIER_WEIGHTS.get(tier, 0.3))
+    avg_evidence_quality = (sum(tier_scores) / len(tier_scores)) if tier_scores else 0.5
+    avg_evidence_quality = min(max(avg_evidence_quality, 0.0), 1.0)
 
     retrieval_sufficiency = sum(float(v.get("sufficiencyScore", 0.5)) for v in req.verdicts) / total
     manipulation_penalty = float(req.manipulationResult.get("overallManipulationScore", 0)) / 100
@@ -161,7 +146,7 @@ async def calculate_score(req: ScoreRequest) -> ScoreResponse:
         "insufficientRatio": round(insufficient, 3),
     }
 
-    summary = await _build_summary(
+    summary, tokens = await _build_summary(
         final_score,
         label,
         verified,
@@ -175,5 +160,6 @@ async def calculate_score(req: ScoreRequest) -> ScoreResponse:
         credibilityLabel=label,
         scoreBreakdown=score_breakdown,
         summary=summary,
-        latencyMs=(time.time() - start) * 1000,
+        latencyMs=(time.perf_counter() - start) * 1000,
+        tokensUsed=tokens,
     )

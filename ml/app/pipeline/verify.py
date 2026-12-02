@@ -1,18 +1,14 @@
 import asyncio
-import json
-import os
 import re
 import time
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-from app.ai import AI_API_KEY, CHAT_MODEL, create_ai_client
+from app.ai import call_llm_json
 from app.pipeline.numerical import compare_numerical_claims, extract_numerical_values
 from app.pipeline.temporal import apply_temporal_reasoning
 
-
-client = create_ai_client()
 TIER_WEIGHTS = {1: 1.0, 2: 0.8, 3: 0.6, 4: 0.3}
 
 
@@ -42,18 +38,7 @@ class VerifyRequest(BaseModel):
 class VerifyResponse(BaseModel):
     verdicts: list[VerdictDTO]
     latencyMs: float
-
-
-def _parse_json_response(content: str | None) -> dict[str, Any]:
-    if not content:
-        return {}
-
-    stripped = content.strip()
-    if stripped.startswith("```"):
-        stripped = re.sub(r"^```(?:json)?\s*", "", stripped)
-        stripped = re.sub(r"\s*```$", "", stripped)
-
-    return json.loads(stripped or "{}")
+    tokensUsed: int = 0
 
 
 def _chunk_reference_to_chunk_id(reference: str, evidence: list[dict[str, Any]]) -> str | None:
@@ -72,7 +57,38 @@ def _chunk_reference_to_chunk_id(reference: str, evidence: list[dict[str, Any]])
     return None
 
 
-async def _call_gpt_verifier(claim_text: str, evidence: list[dict[str, Any]]) -> dict[str, Any]:
+def _nli_fallback(evidence: list[dict[str, Any]]) -> dict[str, Any]:
+    if not evidence:
+        return {
+            "verdict": "UNSUPPORTED",
+            "confidence": 20,
+            "reasoning": "No evidence was retrieved for this claim.",
+            "supportingChunkIds": [],
+            "contradictingChunkIds": [],
+            "evidenceSufficiency": "low",
+        }
+
+    entailments = [chunk for chunk in evidence if chunk.get("nliStance") == "entailment"]
+    contradictions = [chunk for chunk in evidence if chunk.get("nliStance") == "contradiction"]
+    if entailments and contradictions:
+        verdict = "DISPUTED"
+    elif contradictions:
+        verdict = "FALSE"
+    elif entailments:
+        verdict = "VERIFIED"
+    else:
+        verdict = "INSUFFICIENT_EVIDENCE"
+    return {
+        "verdict": verdict,
+        "confidence": 65,
+        "reasoning": "Fallback verdict derived from retrieved evidence because LLM verification was unavailable.",
+        "supportingChunkIds": [chunk["chunkId"] for chunk in entailments[:3]],
+        "contradictingChunkIds": [chunk["chunkId"] for chunk in contradictions[:3]],
+        "evidenceSufficiency": "medium" if len(evidence) >= 3 else "low",
+    }
+
+
+async def _call_gpt_verifier(claim_text: str, evidence: list[dict[str, Any]]) -> tuple[dict[str, Any], int]:
     evidence_context = "\n\n".join(
         [
             f"[CHUNK {index + 1}] Source: {chunk['source']} (Tier {chunk['reliabilityTier']}, {chunk.get('publicationDate', 'unknown date')})\n{chunk['chunkText']}"
@@ -80,44 +96,8 @@ async def _call_gpt_verifier(claim_text: str, evidence: list[dict[str, Any]]) ->
         ]
     )
 
-    if not AI_API_KEY or client is None:
-        if not evidence:
-            return {
-                "verdict": "UNSUPPORTED",
-                "confidence": 20,
-                "reasoning": "No evidence was retrieved for this claim.",
-                "supportingChunkIds": [],
-                "contradictingChunkIds": [],
-                "evidenceSufficiency": "low",
-            }
-
-        entailments = [chunk for chunk in evidence if chunk.get("nliStance") == "entailment"]
-        contradictions = [chunk for chunk in evidence if chunk.get("nliStance") == "contradiction"]
-        if entailments and contradictions:
-            verdict = "DISPUTED"
-        elif contradictions:
-            verdict = "FALSE"
-        elif entailments:
-            verdict = "VERIFIED"
-        else:
-            verdict = "INSUFFICIENT_EVIDENCE"
-        return {
-            "verdict": verdict,
-            "confidence": 65,
-            "reasoning": "Fallback verdict derived from NLI stance distribution because GPT verification was unavailable.",
-            "supportingChunkIds": [chunk["chunkId"] for chunk in entailments[:3]],
-            "contradictingChunkIds": [chunk["chunkId"] for chunk in contradictions[:3]],
-            "evidenceSufficiency": "medium" if len(evidence) >= 3 else "low",
-        }
-
-    response = await asyncio.to_thread(
-        client.chat.completions.create,
-        model=CHAT_MODEL,
-        response_format={"type": "json_object"},
-        messages=[
-            {
-                "role": "system",
-                "content": """You are a rigorous fact-checker with access to provided evidence only.
+    payload, tokens = await call_llm_json(
+        """You are a rigorous fact-checker with access to provided evidence only.
 Rules:
 - Base your verdict ONLY on the provided evidence chunks. Never fabricate sources.
 - VERIFIED: evidence clearly supports the claim
@@ -128,20 +108,16 @@ Rules:
 - Distinguish FALSE from UNSUPPORTED carefully.
 Return JSON: { verdict, confidence (0-100), reasoning (2-3 sentences citing specific chunks by number),
 supportingChunkIds (list of "CHUNK N" strings), contradictingChunkIds, evidenceSufficiency ("high"|"medium"|"low") }""",
-            },
-            {
-                "role": "user",
-                "content": f"CLAIM: {claim_text}\n\nEVIDENCE:\n{evidence_context}",
-            },
-        ],
+        f"CLAIM: {claim_text}\n\nEVIDENCE:\n{evidence_context}",
         max_tokens=500,
     )
-    content = response.choices[0].message.content if response.choices else "{}"
-    return _parse_json_response(content)
+    if payload is None:
+        return _nli_fallback(evidence), tokens
+    return payload, tokens
 
 
 async def verify_claims(req: VerifyRequest) -> VerifyResponse:
-    async def verify_one(claim: dict[str, Any], semaphore: asyncio.Semaphore) -> VerdictDTO:
+    async def verify_one(claim: dict[str, Any], semaphore: asyncio.Semaphore) -> tuple[VerdictDTO, int]:
         async with semaphore:
             claim_id = claim["claimId"]
             claim_text = claim.get("normalizedClaim") or claim.get("claimText") or ""
@@ -162,8 +138,6 @@ async def verify_claims(req: VerifyRequest) -> VerifyResponse:
             if nli_available:
                 sufficiency_score = min(len([chunk for chunk in evidence if chunk.get("nliStance") != "neutral"]) / 3, 1.0)
             else:
-                # When local NLI is disabled, evidence quantity provides a
-                # conservative sufficiency signal and GPT evaluates relevance.
                 sufficiency_score = min(len(evidence) / 3, 1.0)
 
             neutral_score = max(0.0, 1 - support_score - contradiction_score)
@@ -173,7 +147,7 @@ async def verify_claims(req: VerifyRequest) -> VerifyResponse:
                 "neutral": neutral_score,
             }
 
-            result = await _call_gpt_verifier(claim_text, evidence)
+            result, tokens = await _call_gpt_verifier(claim_text, evidence)
             verdict = str(result.get("verdict", "INSUFFICIENT_EVIDENCE"))
             calibration_override = False
 
@@ -183,7 +157,7 @@ async def verify_claims(req: VerifyRequest) -> VerifyResponse:
             elif nli_available and verdict == "FALSE" and support_score > 0.7:
                 verdict = "DISPUTED"
                 calibration_override = True
-            elif sufficiency_score < 0.3:
+            elif nli_available and sufficiency_score < 0.3 and verdict not in {"UNSUPPORTED", "INSUFFICIENT_EVIDENCE"}:
                 verdict = "INSUFFICIENT_EVIDENCE"
                 calibration_override = True
 
@@ -206,32 +180,38 @@ async def verify_claims(req: VerifyRequest) -> VerifyResponse:
                 evidence_numerical_values.extend(extract_numerical_values(chunk.get("chunkText", "")))
             numerical_result = compare_numerical_claims(claim_numerical_values, evidence_numerical_values)
 
-            return VerdictDTO(
-                claimId=claim_id,
-                verdict=verdict,
-                confidence=int(result.get("confidence", 0)),
-                reasoning=str(result.get("reasoning", "")),
-                supportingChunkIds=list(dict.fromkeys(supporting_ids)),
-                contradictingChunkIds=list(dict.fromkeys(contradicting_ids)),
-                evidenceSufficiency=str(result.get("evidenceSufficiency", "low")),
-                stanceBreakdown=stance_breakdown,
-                calibrationOverrideApplied=calibration_override,
-                supportScore=support_score,
-                contradictionScore=contradiction_score,
-                sufficiencyScore=sufficiency_score,
-                temporalVerdict=temporal_result.get("temporalVerdict"),
-                temporalReasoning=temporal_result.get("temporalReasoning"),
-                numericalConsistencyScore=(
-                    float(numerical_result["numericalConsistencyScore"])
-                    if numerical_result.get("hasNumericalClaim")
-                    else None
+            return (
+                VerdictDTO(
+                    claimId=claim_id,
+                    verdict=verdict,
+                    confidence=int(result.get("confidence", 0)),
+                    reasoning=str(result.get("reasoning", "")),
+                    supportingChunkIds=list(dict.fromkeys(supporting_ids)),
+                    contradictingChunkIds=list(dict.fromkeys(contradicting_ids)),
+                    evidenceSufficiency=str(result.get("evidenceSufficiency", "low")),
+                    stanceBreakdown=stance_breakdown,
+                    calibrationOverrideApplied=calibration_override,
+                    supportScore=support_score,
+                    contradictionScore=contradiction_score,
+                    sufficiencyScore=sufficiency_score,
+                    temporalVerdict=temporal_result.get("temporalVerdict"),
+                    temporalReasoning=temporal_result.get("temporalReasoning"),
+                    numericalConsistencyScore=(
+                        float(numerical_result["numericalConsistencyScore"])
+                        if numerical_result.get("hasNumericalClaim")
+                        else None
+                    ),
                 ),
+                tokens,
             )
 
     semaphore = asyncio.Semaphore(3)
-    start = time.time()
-    verdicts = await asyncio.gather(*[verify_one(claim, semaphore) for claim in req.claims])
+    start = time.perf_counter()
+    results = await asyncio.gather(*[verify_one(claim, semaphore) for claim in req.claims])
+    verdicts = [dto for dto, _tokens in results]
+    total_tokens = sum(tokens for _dto, tokens in results)
     return VerifyResponse(
-        verdicts=list(verdicts),
-        latencyMs=(time.time() - start) * 1000,
+        verdicts=verdicts,
+        latencyMs=(time.perf_counter() - start) * 1000,
+        tokensUsed=total_tokens,
     )
