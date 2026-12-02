@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: cd api && npm ci && npx tsc --noEmit
+      - run: npm ci --workspace=@veridex/shared --workspace=api && npm run typecheck:api
 
   test-worker:
     runs-on: ubuntu-latest
@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: cd worker && npm ci && npx tsc --noEmit
+      - run: npm ci --workspace=@veridex/shared --workspace=worker && npm run typecheck:worker
 
   test-client:
     runs-on: ubuntu-latest
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: cd client && npm ci && npm run build
+      - run: cd client && npm ci && npx tsc --noEmit && npm run build
 
   test-ml:
     runs-on: ubuntu-latest
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: cd ml && pip install -r requirements.txt && python -m py_compile app/main.py app/pipeline/*.py
+      - run: cd ml && pip install -r requirements.txt && python -m py_compile app/*.py app/pipeline/*.py
 
   eval-smoke-test:
     runs-on: ubuntu-latest
@@ -46,7 +46,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install numpy pandas
-      - run: cd evaluation/scripts && python eval_extraction.py --fixture
-      - run: cd evaluation/scripts && python eval_retrieval.py --fixture
-      - run: cd evaluation/scripts && python eval_verification.py --fixture
+      - run: cd evaluation/scripts && python eval_extraction.py --fixture && python eval_retrieval.py --fixture && python eval_verification.py --fixture && python eval_manipulation.py --fixture && python eval_latency.py --fixture && python ../ablation/run_ablation.py --fixture

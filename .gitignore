@@ -39,3 +39,7 @@ venv/
 # Docker / local data
 mongo_data/
 es_data/
+
+# Local generated guides & roadmaps
+output/
+outputs/

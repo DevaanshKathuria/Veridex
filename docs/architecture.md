@@ -1,6 +1,6 @@
 # System Architecture
 
-Veridex is a service-oriented monorepo. The API owns user-facing contracts and persistence, the worker owns long-running jobs, the ML service owns inference, and the client renders the realtime investigation workflow.
+Veridex is a service-oriented monorepo. `@veridex/shared` owns Mongoose schemas and queue/env utilities, `api` owns user-facing contracts and SSE streaming, `worker` owns long-running BullMQ jobs, `ml` owns NLP/LLM inference, and `client` renders the live investigation workflow.
 
 ## Service Communication
 
@@ -12,52 +12,54 @@ sequenceDiagram
   participant ML
   participant DB as MongoDB
 
-  Browser->>API: POST /api/ingest { text }
+  Browser->>API: POST /api/ingest { text | url | file }
+  API->>ML: POST /process/ingest
+  ML-->>API: { cleanedText, sentences[], contentHash }
   API->>DB: Create Document (PENDING)
   API->>Worker: Enqueue ingestion-job
   API-->>Browser: { documentId }
-  
-  Worker->>ML: POST /process/ingest
-  ML-->>Worker: { cleanedText, sentences[] }
+
   Worker->>ML: POST /process/extract
   ML-->>Worker: { claims[] }
-  Worker->>DB: Update Document (READY, claims embedded)
-  Worker->>Browser: Socket: ingestion:complete
-  
+  Worker->>DB: Update Document (READY, claims stored)
+  Worker->>API: POST /internal/events (ingestion:complete)
+  API-->>Browser: SSE ingestion:complete
+
   Browser->>API: POST /api/analyze { documentId }
-  API->>DB: Create Analysis (QUEUED)
+  API->>DB: Create Analysis (QUEUED, claims copied)
   API->>Worker: Enqueue verification-job
   API-->>Browser: { analysisId }
-  
+
   Worker->>ML: POST /process/retrieve { claims[], strategy }
-  ML-->>Worker: { evidenceMap }
-  Worker->>Browser: Socket: retrieval:progress per claim
-  
+  ML-->>Worker: { evidenceMap, claimStats }
+  Worker->>API: POST /internal/events (analysis:started)
+  API-->>Browser: SSE analysis:started
+
   Worker->>ML: POST /process/verify { claims[], evidenceMap }
-  ML-->>Worker: { verdicts[] }
-  Worker->>Browser: Socket: verdict:ready per claim
-  
+  ML-->>Worker: { verdicts[], tokensUsed }
+  Worker->>API: POST /internal/events (verdict:ready per claim)
+  API-->>Browser: SSE verdict:ready
+
   Worker->>ML: POST /process/manipulate
-  ML-->>Worker: { tactics[], score }
-  Worker->>Browser: Socket: manipulation:detected
-  
+  ML-->>Worker: { tacticsDetected[], overallManipulationScore, tokensUsed }
+  Worker->>API: POST /internal/events (manipulation:detected)
+  API-->>Browser: SSE manipulation:detected
+
   Worker->>ML: POST /process/score
-  ML-->>Worker: { credibilityScore, label, summary }
-  Worker->>DB: Update Analysis (COMPLETE)
-  Worker->>Browser: Socket: analysis:complete
+  ML-->>Worker: { credibilityScore, credibilityLabel, scoreBreakdown, summary, tokensUsed }
+  Worker->>DB: Update Analysis (COMPLETE) + PerformanceLog + RetrievalLog
+  Worker->>API: POST /internal/events (analysis:complete)
+  API-->>Browser: SSE analysis:complete
 ```
 
 ## Data Flow
 
-1. The user submits text, a URL, or a file from the client.
-2. The API authenticates the user, validates input, and asks the ML service to normalize/segment content.
-3. The API stores a `Document` and enqueues background processing in BullMQ.
-4. The user starts analysis; the API checks ownership, plan limits, document readiness, and seeds an `Analysis` with extracted claims.
-5. The worker retrieves evidence for every claim using hybrid retrieval.
-6. The worker asks the ML service to verify claims with evidence, temporal reasoning, and numerical checks.
-7. The worker emits realtime claim verdict events through Redis pub/sub and Socket.IO.
-8. Manipulation detection and credibility scoring run after verification.
-9. The final `Analysis` embeds claims, evidence, manipulation tactics, score breakdown, and summary for a single-read report.
+1. The user submits text, a URL, a PDF, or a transcript file from the client.
+2. The API validates the input (with SSRF redirect/IP checks on URLs), calls `/process/ingest` for cleaning/language detection/hashing, stores `Document`, and enqueues `ingestion-job`.
+3. The worker extracts atomic claims via `/process/extract`, stores `claims[]` on `Document`, and marks it `READY`.
+4. The user starts analysis; the API enforces the daily `FREE` plan quota atomically, seeds `Analysis` with `document.claims`, and enqueues `verification-job`.
+5. The worker retrieves evidence via hybrid Pinecone + Elasticsearch + RRF + CrossEncoder reranking, records real counts in `RetrievalLog`, and triggers `/process/verify`.
+6. The worker emits `verdict:ready` per claim, runs manipulation detection and credibility scoring, stores `PerformanceLog` with stage latencies and token counts, and streams `analysis:complete` over SSE.
 
 ## MongoDB Schema
 
@@ -78,6 +80,7 @@ erDiagram
     string email
     string passwordHash
     string plan
+    string role
     number analysesCount
     number dailyAnalysesUsed
   }
@@ -90,6 +93,7 @@ erDiagram
     string contentHash
     string cleanedText
     array sentences
+    array claims
     number charCount
   }
 
@@ -97,9 +101,12 @@ erDiagram
     ObjectId _id
     ObjectId userId
     ObjectId documentId
+    string inputSnippet
     string status
     array claims
     array manipulationTactics
+    number manipulationScore
+    string manipulationLabel
     number credibilityScore
     number confidenceBand
     object scoreBreakdown
@@ -117,7 +124,7 @@ flowchart LR
   BM25 --> RRF
   RRF --> Rerank["Cross-Encoder Rerank<br/>Top 20"]
   Rerank --> Diversity["Diversity Filter"]
-  Diversity --> NLI["NLI Stance Labeling"]
+  Diversity --> NLI["Optional Local NLI<br/>ENABLE_LOCAL_NLI"]
   NLI --> TopChunks["Top 6 Evidence Chunks"]
 ```
 
@@ -125,10 +132,11 @@ flowchart LR
 
 | Service | Responsibilities |
 | --- | --- |
-| Client | Auth screens, analysis workspace, dashboards, document management, realtime rendering |
-| API | Auth, validation, ownership, plan limits, route contracts, queue enqueueing, socket bridge |
-| Worker | Ingestion finalization, retrieval/verification orchestration, performance logs, dead letters |
-| ML | Text processing, extraction, retrieval, verification, manipulation detection, scoring |
-| Redis | BullMQ queues, cache, socket event pub/sub |
-| MongoDB | Durable product data and analysis reports |
-| Pinecone/Elasticsearch | Evidence retrieval indexes |
+| `@veridex/shared` | Shared Mongoose models, env loader, Redis/BullMQ helpers |
+| `client` | Auth screens, analysis workspace, dashboards, document manager, settings, share view |
+| `api` | Auth, validation, ownership, atomic plan limits, SSE stream, queue enqueueing |
+| `worker` | Ingestion finalization, verification orchestration, telemetry logs, dead letters |
+| `ml` | Text processing, extraction, retrieval, verification, manipulation detection, scoring |
+| `redis` | BullMQ queues, rate-limit store, 3-layer ML cache |
+| `mongodb` | Durable product data, logs, and TTL refresh tokens |
+| `pinecone / elasticsearch` | Evidence retrieval indexes |

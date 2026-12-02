@@ -8,7 +8,7 @@
     X-Frame-Options "DENY"
   }
 
-  @backend path /api/* /socket.io/*
+  @backend path /api/*
   reverse_proxy @backend api:4000
   reverse_proxy client:3000
 }

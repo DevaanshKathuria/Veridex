@@ -6,7 +6,7 @@ MongoDB is a natural fit for Veridex because the primary read path is “load on
 
 The claim schema is variable: numerical claims, temporal claims, identity claims, and causal claims carry different supporting fields. A document model handles this variation without sparse relational tables or excessive nullable columns.
 
-MongoDB TTL indexes also fit the auth model. Refresh token expiry can be handled by MongoDB index expiration rather than a cron cleanup job.
+MongoDB TTL indexes also fit the auth model. Refresh token expiry is handled automatically by a MongoDB TTL index on `RefreshToken.expiresAt` rather than a cron cleanup job.
 
 ## 2. Hybrid Retrieval Over Vector-Only
 
@@ -14,18 +14,18 @@ Vector-only search is strong for paraphrase and semantic similarity, but it can 
 
 Dense retrieval handles semantic matches such as “revenue” versus “sales” or “founded” versus “established.” BM25 handles precise anchors such as `383 billion`, `Berlin`, or `March 11, 2020`.
 
-Veridex combines both with reciprocal rank fusion. RRF is parameter-light, robust, and avoids overfitting score scales across Pinecone and Elasticsearch.
+Veridex combines both with Reciprocal Rank Fusion (`k=60`). RRF is parameter-light, robust, and avoids overfitting score scales across Pinecone and Elasticsearch.
 
-Ablation evidence from the current benchmark:
+Offline deterministic `--fixture` ablation snapshot (see `evaluation/results/ablation_results.json`):
 
 | Strategy | Recall@5 | MRR | nDCG@5 |
 | --- | ---: | ---: | ---: |
-| dense_only | 0.667 | 0.298 | 0.398 |
-| bm25_only | 0.900 | 0.783 | 0.814 |
-| hybrid | 1.000 | 0.867 | 0.914 |
-| hybrid_reranked | 1.000 | 1.000 | 1.000 |
+| `dense_only` | 0.667 | 0.298 | 0.398 |
+| `bm25_only` | 0.900 | 0.783 | 0.814 |
+| `hybrid` | 1.000 | 0.867 | 0.914 |
+| `hybrid_reranked` | 1.000 | 1.000 | 1.000 |
 
-The benchmark shows a +50.0% Recall@5 improvement for hybrid over dense-only and a +191.2% MRR improvement for the best reranked strategy over dense-only.
+*(Note: `--fixture` mode exercises deterministic ranking fixtures for CI smoke testing; run `evaluation/ablation/run_ablation.py --live` against a seeded stack for real model benchmarks.)*
 
 ## 3. Cross-Encoder Reranking Over Bi-Encoder Only
 
@@ -37,34 +37,23 @@ The trade-off is latency: reranking requires O(N) forward passes. Veridex limits
 
 ## 4. Separate Python ML Service
 
-The ML stack is Python-native. `sentence-transformers`, spaCy, BART-NLI, Pinecone’s Python SDK path, and the broader evaluation ecosystem are much stronger in Python than Node.js.
+The ML stack is Python-native. `sentence-transformers`, `spaCy`, `transformers`, `pdfplumber`, and Pinecone's Python SDK are much stronger in Python than Node.js.
 
-Separating ML behind FastAPI also enables independent scaling. The API is I/O-bound and handles auth/orchestration; the ML service is CPU/GPU-bound and handles inference. They can be scaled, profiled, and deployed independently.
-
-This separation keeps code ownership clean: TypeScript services manage product workflows, Python services manage model workflows.
+Separating ML behind FastAPI also enables independent scaling. The API is I/O-bound and handles auth/orchestration; the ML service is CPU/GPU-bound and handles inference.
 
 ## 5. BullMQ Over Agenda
 
 BullMQ is built around Redis and high-throughput job queues. It has first-class concurrency settings per queue, retry controls, and clean failure hooks that make dead-letter handling straightforward.
 
-Agenda stores jobs in MongoDB and polls for work. That is simple, but polling adds operational load to the same database serving the product read path. Redis-backed queues are a better fit for bursty ingestion and verification workloads.
+Agenda stores jobs in MongoDB and polls for work, adding polling load to the primary database.
 
-BullMQ also makes it easy to separate ingestion, verification, and dead-letter queues without inventing custom job state machines.
+## 6. HTTP Server-Sent Events (SSE) Over Socket.IO
 
-## 6. Embedded Claims vs Separate Collection
-
-Claims are embedded inside `Analysis` because the primary user experience is reading a complete report. A single document returns every claim, verdict, evidence snippet, manipulation tactic, and score.
-
-This avoids aggregation for the hottest read path and simplifies public share links.
-
-The trade-off is MongoDB’s 16MB document limit. Veridex mitigates this by capping analyses at a practical number of claims and evidence chunks, currently designed around a maximum of roughly 50 claims per analysis.
+Analysis progress is unidirectional (server → browser). Replacing `socket.io` + Redis pub/sub with standard HTTP SSE (`GET /api/events/stream`) plus internal worker→API HTTP notifications (`POST /internal/events`) removes WebSocket upgrade fragility behind reverse proxies while keeping real-time per-claim updates.
 
 ## 7. Known Limitations
 
-Knowledge base staleness is the largest product risk. A daily re-indexing job and RSS/news ingestion loop are needed in production.
-
-GPT-4o verification has real cost. The benchmark estimates roughly cents per full analysis depending on claim count and evidence volume; production should track token usage per user and cache repeated analyses.
-
-The system is currently English-first. Non-English text is detected, but the model path is not yet fully multilingual.
-
-The project does not use fine-tuned extraction or stance models yet. Zero-shot and prompted methods are flexible, but a FEVER-style fine-tuned stance classifier would improve calibration and reduce cost.
+- **Knowledge base staleness:** A scheduled news/fact-check ingestion job is needed in production to keep the KB current.
+- **LLM verification cost:** Full live runs incur API token costs depending on claim count and provider pricing; Redis caching (`embedding`, `normalization`, `retrieval`) reduces repeat work.
+- **English-only ingestion:** `langdetect` rejects non-English documents at ingestion time.
+- **Opt-in local NLI:** `facebook/bart-large-mnli` is disabled by default (`ENABLE_LOCAL_NLI=false`) to keep container memory below 4 GB.

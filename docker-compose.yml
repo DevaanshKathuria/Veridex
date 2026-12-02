@@ -56,7 +56,9 @@ services:
       start_period: 15s
 
   api:
-    build: ./api
+    build:
+      context: .
+      dockerfile: api/Dockerfile
     ports:
       - "4000:4000"
     env_file: .env
@@ -72,7 +74,9 @@ services:
       start_period: 15s
 
   worker:
-    build: ./worker
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
     env_file: .env
     depends_on:
       - mongodb
