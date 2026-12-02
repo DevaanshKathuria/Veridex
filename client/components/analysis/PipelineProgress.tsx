@@ -1,23 +1,23 @@
 "use client";
 
-import { Check, CircleDot, Database, FileSearch, Gauge, ListChecks, Radar, ScanText, ShieldAlert, Sparkles } from "lucide-react";
+import { Check, CircleDot, FileSearch, Gauge, ListChecks, ScanText, ShieldAlert, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const stages = [
   { key: "CLEANING", label: "Cleaning", icon: ScanText },
   { key: "SEGMENTING", label: "Segmenting", icon: ListChecks },
   { key: "EXTRACTING", label: "Extracting claims", icon: Sparkles },
-  { key: "EMBEDDING", label: "Embedding", icon: Database },
   { key: "RETRIEVING", label: "Retrieving evidence", icon: FileSearch },
-  { key: "RERANKING", label: "Reranking", icon: Radar },
   { key: "JUDGING", label: "Judging claims", icon: CircleDot },
-  { key: "NUMERICAL", label: "Numerical check", icon: Gauge },
   { key: "MANIPULATION", label: "Manipulation detection", icon: ShieldAlert },
   { key: "SCORING", label: "Scoring", icon: Gauge },
 ];
 
 const aliases: Record<string, string> = {
   INGESTING: "CLEANING",
+  EXTRACTING_CLAIMS: "EXTRACTING",
+  QUEUED: "RETRIEVING",
+  RERANKING: "RETRIEVING",
   READY: "EXTRACTING",
   COMPLETE: "SCORING",
 };

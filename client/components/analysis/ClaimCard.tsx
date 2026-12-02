@@ -12,7 +12,9 @@ import { cn } from "@/lib/utils";
 function EvidenceChunkCard({ item, tone }: { item: EvidenceChunk; tone: "support" | "contradict" }) {
   const [copied, setCopied] = useState(false);
   const excerpt = item.excerpt || item.chunkText || "";
-  const stanceColor = tone === "contradict" ? "#FF3B5C" : item.stance === "neutral" ? "#4D6680" : "#00C896";
+  const stance = item.nliStance || item.stance || "neutral";
+  const stanceColor = tone === "contradict" ? "#FF3B5C" : stance === "neutral" ? "#4D6680" : "#00C896";
+  const confidence = item.nliConfidence || item.nliScore || 0;
 
   async function copyUrl() {
     await navigator.clipboard.writeText(item.sourceUrl || excerpt).catch(() => undefined);
@@ -36,7 +38,7 @@ function EvidenceChunkCard({ item, tone }: { item: EvidenceChunk; tone: "support
       </p>
       <div className="mt-3 grid grid-cols-[1fr_auto] items-center gap-3">
         <div className="h-1 rounded-full bg-surface-2">
-          <div className="h-full rounded-full" style={{ width: `${Math.round((item.nliScore ?? item.nliConfidence ?? 0.45) * 100)}%`, background: stanceColor }} />
+          <div className="h-full rounded-full" style={{ width: `${Math.round((confidence || 0.45) * 100)}%`, background: stanceColor }} />
         </div>
         <span className="font-mono text-[10px] text-text-tertiary">rank: {(item.rerankerScore ?? 0).toFixed(2)}</span>
       </div>

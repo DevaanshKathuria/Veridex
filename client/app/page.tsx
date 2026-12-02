@@ -2,20 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, useMotionValue, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Brain, Database, Gauge, ListChecks, Radar, ShieldAlert, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { TiltCard } from "@/components/motion/TiltCard";
 import { fadeUp, staggerContainer } from "@/lib/animations";
-
-function CountUp({ value }: { value: number }) {
-  const raw = useMotionValue(0);
-  const spring = useSpring(raw, { stiffness: 70, damping: 18 });
-  const display = useTransform(spring, (latest) => Math.round(latest * 10) / 10);
-  useEffect(() => raw.set(value), [raw, value]);
-  return <motion.span>{display}</motion.span>;
-}
 
 function LogoReveal() {
   return (
@@ -67,7 +59,7 @@ export default function LandingPage() {
               <span className="gradient-text">Verified.</span>
             </motion.h1>
             <motion.p variants={fadeUp} className="mx-auto mt-6 max-w-xl text-lg leading-8 text-text-secondary">
-              Veridex extracts every factual claim, retrieves evidence from 500+ sources, and delivers calibrated verdicts in real time.
+              Veridex extracts every atomic claim, retrieves evidence via hybrid BM25 + vector search, reranks candidates, and streams calibrated verdicts over HTTP.
             </motion.p>
             <motion.div variants={fadeUp} className="mt-8 flex flex-wrap justify-center gap-3">
               <MagneticButton onClick={() => router.push("/analyze")}>
@@ -81,12 +73,12 @@ export default function LandingPage() {
 
           <div className="mx-auto mt-11 grid max-w-2xl grid-cols-3 divide-x divide-border-dim border-y border-border-dim py-5">
             {[
-              ["2.3", "M", "Claims analyzed"],
-              ["500", "+", "Evidence sources"],
-              ["89", "%", "Accuracy vs human fact-checkers"],
+              ["4", "Services", "API · Worker · ML · Client"],
+              ["BM25 + ANN", "", "RRF + Cross-Encoder Rerank"],
+              ["SSE", "", "Real-Time Stage Streaming"],
             ].map(([number, suffix, label]) => (
               <div key={label} className="px-4">
-                <div className="font-mono text-2xl text-text-primary"><CountUp value={Number(number)} />{suffix}</div>
+                <div className="font-mono text-2xl text-text-primary">{number}{suffix ? ` ${suffix}` : ""}</div>
                 <div className="mt-1 font-mono text-[11px] uppercase tracking-[0.08em] text-text-tertiary">{label}</div>
               </div>
             ))}
@@ -94,6 +86,7 @@ export default function LandingPage() {
 
           <div className="mx-auto mt-10 max-w-[700px] overflow-hidden rounded-[10px] border border-border-dim bg-surface text-left focus-within:border-glow-blue/40 focus-within:shadow-[0_0_0_3px_rgba(0,102,255,0.08)]">
             <textarea
+              aria-label="Claim verification text"
               className="min-h-36 w-full resize-none bg-transparent p-4 font-mono text-sm leading-7 text-text-primary outline-none placeholder:text-text-tertiary"
               placeholder="Paste any article, speech, tweet, or report to verify..."
               value={text}
@@ -101,7 +94,7 @@ export default function LandingPage() {
             />
             <div className="flex items-center justify-between border-t border-border-dim px-4 py-3">
               <span className="font-mono text-[11px] text-text-tertiary">{text.length.toLocaleString()} chars</span>
-              <button className="text-sm text-text-accent transition-colors hover:text-glow-cyan disabled:text-text-tertiary" disabled={!text.trim()} onClick={analyzeDemo}>
+              <button type="button" className="text-sm text-text-accent transition-colors hover:text-glow-cyan disabled:text-text-tertiary" disabled={!text.trim()} onClick={analyzeDemo}>
                 Analyze &rarr;
               </button>
             </div>

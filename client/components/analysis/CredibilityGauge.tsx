@@ -14,6 +14,13 @@ function arcPath(cx: number, cy: number, r: number, start: number, end: number) 
   return `M ${s.x} ${s.y} A ${r} ${r} 0 ${large} 1 ${e.x} ${e.y}`;
 }
 
+const BREAKDOWN_BAR_KEYS: Array<{ key: string; label: string; max: number; color: string }> = [
+  { key: "verifiedRatioContribution", label: "Verified ratio", max: 50, color: "#00C896" },
+  { key: "evidenceQualityContribution", label: "Evidence quality", max: 30, color: "#4D9FFF" },
+  { key: "retrievalSufficiencyFactor", label: "Retrieval sufficiency", max: 5, color: "#00C2FF" },
+  { key: "manipulationPenaltyApplied", label: "Manipulation penalty", max: 15, color: "#FF6B35" },
+];
+
 export function CredibilityGauge({
   score,
   band,
@@ -32,7 +39,8 @@ export function CredibilityGauge({
   const numberColor = useTransform(spring, [0, score || 1], ["#E8EFF8", color]);
   const circumference = 270;
   const dash = useTransform(spring, (value) => `${(Math.max(0, Math.min(value, 100)) / 100) * circumference} ${circumference}`);
-  const bars = Object.entries(scoreBreakdown || {}).slice(0, 4);
+
+  const bars = BREAKDOWN_BAR_KEYS.filter((item) => scoreBreakdown && item.key in scoreBreakdown);
 
   useEffect(() => {
     raw.set(score);
@@ -69,18 +77,19 @@ export function CredibilityGauge({
         </div>
       </div>
       <div className="space-y-3">
-        {bars.map(([name, value], index) => {
-          const barColor = ["#00C896", "#4D9FFF", "#FF6B35", "#F5A623"][index % 4];
+        {bars.map(({ key, label: barLabel, max, color: barColor }) => {
+          const val = Number(scoreBreakdown?.[key] ?? 0);
+          const pct = Math.min(Math.max((Math.abs(val) / max) * 100, 0), 100);
           return (
-            <div key={name}>
+            <div key={key}>
               <div className="mb-1 flex justify-between gap-3 font-mono text-[11px] text-text-tertiary">
-                <span>{name.replace(/([A-Z])/g, " $1").replace("Contribution", "").trim()}</span>
-                <span>{Number(value).toFixed(1)}</span>
+                <span>{barLabel}</span>
+                <span>{val.toFixed(1)}</span>
               </div>
               <div className="h-1 overflow-hidden rounded-full bg-void">
                 <motion.div
                   initial={{ width: 0 }}
-                  animate={{ width: `${Math.min(Math.abs(Number(value)), 100)}%` }}
+                  animate={{ width: `${pct}%` }}
                   transition={{ duration: 0.9, ease: [0.25, 0.4, 0.25, 1] }}
                   className="h-full rounded-full"
                   style={{ background: `linear-gradient(90deg, ${barColor}, ${barColor}aa)` }}

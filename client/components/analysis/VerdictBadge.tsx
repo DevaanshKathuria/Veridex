@@ -43,7 +43,7 @@ export function VerdictBadge({
 }: {
   verdict: string;
   size?: "sm" | "md";
-  temporalVerdict?: string;
+  temporalVerdict?: string | null;
 }) {
   const normalized = verdict || "UNSUPPORTED";
   const meta = verdictMeta[normalized] ?? verdictMeta.UNSUPPORTED;

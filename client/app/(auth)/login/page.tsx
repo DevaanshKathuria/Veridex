@@ -46,21 +46,56 @@ export default function LoginPage() {
         <h1 className="text-2xl text-text-primary">Sign in</h1>
         <p className="mt-2 text-sm text-text-secondary">Return to the forensic command center.</p>
         <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-5">
-          <label className="block">
-            <span className="mb-2 block text-xs text-text-secondary">Email</span>
-            <Input type="email" {...register("email")} className={formState.errors.email ? "animate-[shake_0.35s] border-verdict-false" : ""} />
-          </label>
-          <label className="block">
-            <span className="mb-2 block text-xs text-text-secondary">Password</span>
+          <div>
+            <label htmlFor="login-email" className="mb-2 block text-xs text-text-secondary">
+              Email
+            </label>
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="username"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              aria-invalid={formState.errors.email ? "true" : "false"}
+              {...register("email")}
+              className={formState.errors.email ? "animate-[shake_0.35s] border-verdict-false" : ""}
+            />
+          </div>
+          <div>
+            <label htmlFor="login-password" className="mb-2 block text-xs text-text-secondary">
+              Password
+            </label>
             <div className="relative">
-              <Input type={showPassword ? "text" : "password"} {...register("password")} className={formState.errors.password ? "animate-[shake_0.35s] border-verdict-false" : ""} />
-              <button type="button" className="absolute right-3 top-3 text-text-tertiary" onClick={() => setShowPassword((value) => !value)}>
+              <Input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                aria-invalid={formState.errors.password ? "true" : "false"}
+                {...register("password")}
+                className={formState.errors.password ? "animate-[shake_0.35s] border-verdict-false pr-10" : "pr-10"}
+              />
+              <button
+                type="button"
+                aria-pressed={showPassword}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-3 text-text-tertiary hover:text-text-secondary"
+                onClick={() => setShowPassword((value) => !value)}
+              >
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
-          </label>
-          {(error || Object.keys(formState.errors).length) ? <p className="text-sm text-verdict-false">{error || "Enter valid credentials."}</p> : null}
-          <MagneticButton className="w-full" disabled={formState.isSubmitting}>{formState.isSubmitting ? <span className="shimmer h-4 w-24 rounded" /> : "Sign in"}</MagneticButton>
+          </div>
+          {error || Object.keys(formState.errors).length ? (
+            <p role="status" aria-live="polite" className="text-sm text-verdict-false">
+              {error || "Enter valid credentials."}
+            </p>
+          ) : null}
+          <MagneticButton type="submit" className="w-full" disabled={formState.isSubmitting}>
+            {formState.isSubmitting ? <span className="shimmer h-4 w-24 rounded" /> : "Sign in"}
+          </MagneticButton>
         </form>
         <p className="mt-6 text-center text-sm text-text-secondary">
           New here? <Link href="/register" className="text-text-accent hover:text-glow-cyan">Create an account</Link>

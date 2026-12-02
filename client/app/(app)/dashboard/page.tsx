@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Area, AreaChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Eye, Trash2 } from "lucide-react";
 import { AuthGuard } from "@/components/layout/AuthGuard";
@@ -27,9 +28,24 @@ function DistributionBar({ analysis }: { analysis: AnalysisDTO }) {
 }
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const user = useAuthStore((state) => state.user);
   const statsQuery = useQuery<StatsDTO>({ queryKey: ["stats"], queryFn: async () => (await statsAPI.get()).data });
-  const analysesQuery = useQuery<{ analyses: AnalysisDTO[] }>({ queryKey: ["analyses", "recent"], queryFn: async () => (await analyzeAPI.getAll({ page: 1, limit: 8 })).data });
+  const analysesQuery = useQuery<{ analyses: AnalysisDTO[] }>({
+    queryKey: ["analyses", "recent"],
+    queryFn: async () => (await analyzeAPI.getAll({ page: 1, limit: 8 })).data,
+  });
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => analyzeAPI.delete(id),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["analyses", "recent"] }),
+        queryClient.invalidateQueries({ queryKey: ["stats"] }),
+      ]);
+    },
+  });
+
   const stats = statsQuery.data;
   const analyses = analysesQuery.data?.analyses ?? [];
   const pieData = Object.entries(stats?.manipulationBreakdown ?? {}).map(([name, value]) => ({ name, value }));
@@ -43,20 +59,20 @@ export default function DashboardPage() {
               <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-text-tertiary">Command center</p>
               <h1 className="mt-2 text-3xl text-text-primary">Welcome back, {user?.name}</h1>
             </div>
-            <MagneticButton onClick={() => location.assign("/analyze")}>New analysis</MagneticButton>
+            <MagneticButton onClick={() => router.push("/analyze")}>New analysis</MagneticButton>
           </div>
 
           <div className="grid gap-4 md:grid-cols-4">
             {([
-              ["Total analyses", stats?.totalAnalyses ?? 0, "#4D9FFF", "+12% this week"],
-              ["Avg score", Math.round(stats?.avgCredibilityScore ?? 0), "#00C896", "+4 pts trend"],
-              ["Claims verified", stats?.verifiedTotal ?? 0, "#00C2FF", "+218 claims"],
-              ["False caught", stats?.falseTotal ?? 0, "#FF3B5C", "+9 this week"],
-            ] as Array<[string, number, string, string]>).map(([label, value, accent, trend]) => (
+              ["Total analyses", stats?.totalAnalyses ?? 0, "#4D9FFF", `${stats?.completedAnalyses ?? 0} completed`],
+              ["Avg score", Math.round(stats?.avgCredibilityScore ?? 0), "#00C896", "Out of 100"],
+              ["Claims verified", stats?.verifiedTotal ?? 0, "#00C2FF", `${stats?.totalClaimsAnalyzed ?? 0} total claims`],
+              ["False caught", stats?.falseTotal ?? 0, "#FF3B5C", `${stats?.disputedTotal ?? 0} disputed`],
+            ] as Array<[string, number, string, string]>).map(([label, value, accent, subtext]) => (
               <div key={label} className="rounded-[10px] border border-border-dim bg-surface p-6" style={{ borderLeft: `2px solid ${accent}` }}>
                 <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-text-tertiary">{label}</p>
                 <p className="mt-3 font-mono text-4xl text-text-primary">{value}</p>
-                <p className="mt-3 text-xs" style={{ color: accent }}>{trend}</p>
+                <p className="mt-3 text-xs" style={{ color: accent }}>{subtext}</p>
               </div>
             ))}
           </div>
@@ -110,8 +126,16 @@ export default function DashboardPage() {
                   <span className="w-fit rounded border border-glow-emerald/25 bg-glow-emerald/10 px-2 py-1 font-mono text-[10px] uppercase text-glow-emerald">{analysis.status}</span>
                   <span className="text-xs text-text-tertiary">{analysis.createdAt ? new Date(analysis.createdAt).toLocaleDateString() : "--"}</span>
                   <span className="flex gap-2 opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
-                    <Link href={`/analyses/${analysis._id}`} className="text-text-secondary hover:text-text-primary"><Eye className="size-4" /></Link>
-                    <button className="text-text-secondary hover:text-verdict-false"><Trash2 className="size-4" /></button>
+                    <Link href={`/analyses/${analysis._id}`} aria-label="View analysis" className="text-text-secondary hover:text-text-primary"><Eye className="size-4" /></Link>
+                    <button
+                      type="button"
+                      aria-label="Delete analysis"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate(analysis._id)}
+                      className="text-text-secondary hover:text-verdict-false disabled:opacity-40"
+                    >
+                      <Trash2 className="size-4" />
+                    </button>
                   </span>
                 </div>
               ))}
