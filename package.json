@@ -1,0 +1,14 @@
+{
+  "name": "veridex-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/shared",
+    "api",
+    "worker"
+  ],
+  "scripts": {
+    "build:shared": "npm run build --workspace=@veridex/shared",
+    "typecheck:api": "npm run build:shared && npx --workspace=api tsc --noEmit",
+    "typecheck:worker": "npm run build:shared && npx --workspace=worker tsc --noEmit"
+  }
+}
