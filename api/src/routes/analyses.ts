@@ -1,16 +1,11 @@
+import { Analysis } from "@veridex/shared";
 import { Router } from "express";
 
+import { assertValidObjectId, pagination } from "../lib/http";
 import { authMiddleware } from "../middleware/auth";
-import Analysis from "../models/Analysis";
 import { AuthenticatedRequest } from "../types/auth";
 
 const router = Router();
-
-function pagination(query: { page?: unknown; limit?: unknown }) {
-  const page = Math.max(Number(query.page ?? 1), 1);
-  const limit = Math.min(Math.max(Number(query.limit ?? 20), 1), 100);
-  return { page, limit, skip: (page - 1) * limit };
-}
 
 router.get("/", authMiddleware, async (req, res) => {
   const userId = (req as AuthenticatedRequest).user!.userId;
@@ -31,6 +26,7 @@ router.get("/", authMiddleware, async (req, res) => {
   res.status(200).json({
     analyses: analyses.map((analysis) => ({
       ...analysis,
+      inputSnippet: analysis.inputSnippet || analysis.summary?.slice(0, 120) || "Analysis report",
       counts: {
         claims: analysis.claimsCount,
         verified: analysis.verifiedCount,
@@ -47,7 +43,10 @@ router.get("/", authMiddleware, async (req, res) => {
 });
 
 router.get("/:id/share", async (req, res) => {
-  const analysis = await Analysis.findOne({ _id: req.params.id, status: "COMPLETE" }).lean();
+  if (!assertValidObjectId(req.params.id, res, "analysisId")) return;
+  const analysis = await Analysis.findOne({ _id: req.params.id, status: "COMPLETE" })
+    .select("-userId")
+    .lean();
   if (!analysis) {
     res.status(404).json({ error: "Analysis not found" });
     return;
@@ -57,6 +56,7 @@ router.get("/:id/share", async (req, res) => {
 });
 
 router.get("/:id", authMiddleware, async (req, res) => {
+  if (!assertValidObjectId(req.params.id, res, "analysisId")) return;
   const userId = (req as AuthenticatedRequest).user!.userId;
   const analysis = await Analysis.findOne({ _id: req.params.id, userId }).lean();
   if (!analysis) {
@@ -68,6 +68,7 @@ router.get("/:id", authMiddleware, async (req, res) => {
 });
 
 router.delete("/:id", authMiddleware, async (req, res) => {
+  if (!assertValidObjectId(req.params.id, res, "analysisId")) return;
   const userId = (req as AuthenticatedRequest).user!.userId;
   const deleted = await Analysis.findOneAndDelete({ _id: req.params.id, userId }).lean();
   if (!deleted) {

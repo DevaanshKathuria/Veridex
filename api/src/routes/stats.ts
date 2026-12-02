@@ -1,7 +1,7 @@
+import { Analysis } from "@veridex/shared";
 import { Router } from "express";
 import { Types } from "mongoose";
 
-import Analysis from "../models/Analysis";
 import { AuthenticatedRequest } from "../types/auth";
 
 const router = Router();
@@ -24,21 +24,6 @@ router.get("/", async (req, res) => {
               verifiedTotal: { $sum: "$verifiedCount" },
               falseTotal: { $sum: "$falseCount" },
               disputedTotal: { $sum: "$disputedCount" },
-              none: { $sum: { $cond: [{ $eq: [{ $size: "$manipulationTactics" }, 0] }, 1, 0] } },
-              low: {
-                $sum: {
-                  $cond: [
-                    {
-                      $and: [
-                        { $gt: [{ $size: "$manipulationTactics" }, 0] },
-                        { $lt: ["$credibilityScore", 1000] },
-                      ],
-                    },
-                    0,
-                    0,
-                  ],
-                },
-              },
             },
           },
         ],
@@ -49,18 +34,9 @@ router.get("/", async (req, res) => {
                 $switch: {
                   branches: [
                     { case: { $eq: [{ $size: "$manipulationTactics" }, 0] }, then: "none" },
-                    {
-                      case: { $lt: [{ $avg: "$manipulationTactics.intensityScore" }, 0.3] },
-                      then: "low",
-                    },
-                    {
-                      case: { $lt: [{ $avg: "$manipulationTactics.intensityScore" }, 0.55] },
-                      then: "moderate",
-                    },
-                    {
-                      case: { $lt: [{ $avg: "$manipulationTactics.intensityScore" }, 0.75] },
-                      then: "high",
-                    },
+                    { case: { $lt: [{ $avg: "$manipulationTactics.intensityScore" }, 0.3] }, then: "low" },
+                    { case: { $lt: [{ $avg: "$manipulationTactics.intensityScore" }, 0.55] }, then: "moderate" },
+                    { case: { $lt: [{ $avg: "$manipulationTactics.intensityScore" }, 0.75] }, then: "high" },
                   ],
                   default: "severe",
                 },

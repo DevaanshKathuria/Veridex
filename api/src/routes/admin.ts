@@ -1,8 +1,8 @@
+import { DEFAULT_JOB_OPTIONS, DeadLetterLog } from "@veridex/shared";
 import { Router } from "express";
 
-import { adminOnly } from "../middleware/adminOnly";
 import { ingestionQueue, verificationQueue } from "../lib/queues";
-import DeadLetterLog from "../models/DeadLetterLog";
+import { adminOnly } from "../middleware/adminOnly";
 import { AuthenticatedRequest } from "../types/auth";
 
 const router = Router();
@@ -27,13 +27,7 @@ router.post("/requeue/:jobId", adminOnly, async (req: AuthenticatedRequest, res)
   }
 
   const jobPayload = (deadLetter.jobData.jobData ?? deadLetter.jobData) as Record<string, unknown>;
-  const job = await queue.add(`requeued:${deadLetter.jobId}`, jobPayload, {
-    attempts: 3,
-    backoff: {
-      type: "exponential",
-      delay: 2_000,
-    },
-  });
+  const job = await queue.add(`requeued:${deadLetter.jobId}`, jobPayload, DEFAULT_JOB_OPTIONS);
 
   deadLetter.requeuedAt = new Date();
   deadLetter.requeuedJobId = String(job.id);

@@ -1,16 +1,10 @@
+import { Analysis, Document } from "@veridex/shared";
 import { Router } from "express";
 
-import Analysis from "../models/Analysis";
-import Document from "../models/Document";
+import { assertValidObjectId, pagination } from "../lib/http";
 import { AuthenticatedRequest } from "../types/auth";
 
 const router = Router();
-
-function pagination(query: { page?: unknown; limit?: unknown }, defaultLimit = 20) {
-  const page = Math.max(Number(query.page ?? 1), 1);
-  const limit = Math.min(Math.max(Number(query.limit ?? defaultLimit), 1), 100);
-  return { page, limit, skip: (page - 1) * limit };
-}
 
 router.get("/", async (req, res) => {
   const userId = (req as AuthenticatedRequest).user!.userId;
@@ -18,7 +12,7 @@ router.get("/", async (req, res) => {
 
   const [documents, total] = await Promise.all([
     Document.find({ userId })
-      .select("-rawText -cleanedText -sentences")
+      .select("-rawText -cleanedText -sentences -claims")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -35,9 +29,10 @@ router.get("/", async (req, res) => {
 });
 
 router.get("/:id/status", async (req, res) => {
+  if (!assertValidObjectId(req.params.id, res, "documentId")) return;
   const userId = (req as AuthenticatedRequest).user!.userId;
   const document = await Document.findOne({ _id: req.params.id, userId })
-    .select("_id status sentenceCount charCount")
+    .select("_id status sentenceCount charCount errorMessage")
     .lean();
 
   if (!document) {
@@ -50,10 +45,12 @@ router.get("/:id/status", async (req, res) => {
     status: document.status,
     sentenceCount: document.sentenceCount,
     charCount: document.charCount,
+    errorMessage: document.errorMessage,
   });
 });
 
 router.get("/:id", async (req, res) => {
+  if (!assertValidObjectId(req.params.id, res, "documentId")) return;
   const userId = (req as AuthenticatedRequest).user!.userId;
   const document = await Document.findOne({ _id: req.params.id, userId }).lean();
   if (!document) {
@@ -65,6 +62,7 @@ router.get("/:id", async (req, res) => {
 });
 
 router.delete("/:id", async (req, res) => {
+  if (!assertValidObjectId(req.params.id, res, "documentId")) return;
   const userId = (req as AuthenticatedRequest).user!.userId;
   const deleted = await Document.findOneAndDelete({ _id: req.params.id, userId }).lean();
   if (!deleted) {

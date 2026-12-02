@@ -1,8 +1,8 @@
+import { PerformanceLog } from "@veridex/shared";
 import { Router } from "express";
 
 import { adminOnly } from "../middleware/adminOnly";
 import { metricsRateLimiter } from "../middleware/rateLimiter";
-import PerformanceLog from "../models/PerformanceLog";
 import { AuthenticatedRequest } from "../types/auth";
 
 const router = Router();
