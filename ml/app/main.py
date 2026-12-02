@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 import os
 import time
 
@@ -11,18 +12,16 @@ from app.cache import ping as redis_ping, redis
 from app.pipeline.extract_claims import ExtractRequest, extract_claims
 from app.pipeline.ingest import IngestRequest, process_ingest
 from app.pipeline.manipulation import ManipulationRequest, detect_manipulation
-from app.pipeline.retrieve import RetrieveRequest, retrieve_evidence
+from app.pipeline.retrieve import RetrieveRequest, close_retrieval_clients, retrieve_evidence
 from app.pipeline.score import ScoreRequest, calculate_score, write_weights
 from app.pipeline.verify import VerifyRequest, verify_claims
 
-
-app = FastAPI(title="Veridex ML Service")
 ELASTICSEARCH_URL = os.environ.get("ELASTICSEARCH_URL", "http://localhost:9200")
 EVIDENCE_INDEX_NAME = "veridex-evidence"
 
 
-@app.on_event("startup")
-async def validate_environment_and_services() -> None:
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
     required = ["PINECONE_API_KEY", "ELASTICSEARCH_URL", "REDIS_URL"]
     missing = [key for key in required if not os.environ.get(key)]
     if not AI_API_KEY:
@@ -88,6 +87,14 @@ async def validate_environment_and_services() -> None:
         raise RuntimeError("One or more external services failed startup validation")
 
     print("All external services connected")
+    try:
+        yield
+    finally:
+        await close_retrieval_clients()
+        await redis.aclose()
+
+
+app = FastAPI(title="Veridex ML Service", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -103,10 +110,10 @@ async def health() -> dict[str, object]:
 
 @app.post("/process/ingest")
 async def ingest_endpoint(req: IngestRequest) -> dict[str, object]:
-    start = time.time()
+    start = time.perf_counter()
     result = await process_ingest(req)
     result_dict = result.model_dump()
-    result_dict["latencyMs"] = (time.time() - start) * 1000
+    result_dict["latencyMs"] = (time.perf_counter() - start) * 1000
     return result_dict
 
 

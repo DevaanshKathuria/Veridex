@@ -48,17 +48,6 @@ async def set_norm_cache(raw_claim: str, normalized: str) -> None:
     await redis.setex(key, 604800, normalized)
 
 
-async def get_analysis_cache(cleaned_text: str) -> dict[str, Any] | None:
-    key = _hash_key("analysis", cleaned_text)
-    val = await redis.get(key)
-    return json.loads(val) if val else None
-
-
-async def set_analysis_cache(cleaned_text: str, result: dict[str, Any]) -> None:
-    key = _hash_key("analysis", cleaned_text)
-    await redis.setex(key, 21600, json.dumps(result))
-
-
 async def ping() -> bool:
     try:
         await redis.ping()
