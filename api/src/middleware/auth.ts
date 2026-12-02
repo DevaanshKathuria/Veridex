@@ -1,19 +1,9 @@
-import { NextFunction, Request, Response } from "express";
-import jwt, { JwtPayload } from "jsonwebtoken";
+import { NextFunction, Response } from "express";
 
-import User from "../models/User";
+import { verifyAccessToken } from "../lib/jwt";
 import { AuthenticatedRequest } from "../types/auth";
 
-const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET ?? "change_me_access";
-
-type AuthPayload = JwtPayload & {
-  sub?: string;
-  userId?: string;
-  id?: string;
-  email?: string;
-};
-
-export async function authMiddleware(req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> {
+export function authMiddleware(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith("Bearer ")) {
     res.status(401).json({ error: "Missing or invalid authorization header" });
@@ -23,35 +13,16 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
   const token = authHeader.slice("Bearer ".length).trim();
 
   try {
-    const decoded = jwt.verify(token, JWT_ACCESS_SECRET) as AuthPayload | string;
-    if (typeof decoded === "string") {
-      res.status(401).json({ error: "Invalid token payload" });
-      return;
-    }
-
-    const userId = decoded.userId ?? decoded.sub ?? decoded.id;
-    if (!userId) {
-      res.status(401).json({ error: "Invalid token payload" });
-      return;
-    }
-
-    const user = await User.findById(userId).select("-passwordHash").lean();
-    if (!user) {
-      res.status(401).json({ error: "User not found" });
-      return;
-    }
-
+    const decoded = verifyAccessToken(token);
     req.user = {
-      userId: String(user._id),
-      id: String(user._id),
-      name: user.name,
-      email: user.email,
-      plan: user.plan,
-      analysesCount: user.analysesCount,
-      dailyAnalysesUsed: user.dailyAnalysesUsed,
+      userId: decoded.userId,
+      id: decoded.userId,
+      email: String(decoded.email ?? ""),
+      plan: decoded.plan === "PRO" ? "PRO" : "FREE",
+      role: decoded.role === "ADMIN" ? "ADMIN" : "USER",
     };
     next();
-  } catch (_error) {
+  } catch {
     res.status(401).json({ error: "Invalid or expired token" });
   }
 }

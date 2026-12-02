@@ -1,12 +1,13 @@
 {
   "name": "api",
   "version": "1.0.0",
-  "description": "Veridex API scaffold",
+  "description": "Veridex API",
   "main": "dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "nodemon --watch src --ext ts,d.ts --exec ts-node --files src/index.ts",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [
     "veridex",
@@ -18,13 +19,7 @@
   "type": "commonjs",
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/morgan": "^1.9.10",
-    "@types/multer": "^2.1.0",
-    "@types/node": "^25.6.0",
+    "@veridex/shared": "*",
     "axios": "^1.15.2",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.76.1",
@@ -40,14 +35,20 @@
     "mongoose": "^8.23.0",
     "morgan": "^1.10.1",
     "multer": "^2.1.1",
-    "nodemon": "^3.1.14",
     "rate-limit-redis": "^4.3.1",
-    "socket.io": "^4.8.3",
-    "ts-node": "^10.9.2",
-    "typescript": "^6.0.3",
     "zod": "^4.3.6"
   },
   "devDependencies": {
-    "@types/cookie-parser": "^1.4.10"
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.1.0",
+    "@types/node": "^25.6.0",
+    "nodemon": "^3.1.14",
+    "ts-node": "^10.9.2",
+    "typescript": "^6.0.3"
   }
 }

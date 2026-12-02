@@ -1,5 +1,6 @@
 import { createServer, Server as HTTPServer } from "http";
 
+import { connectToMongo, loadEnv } from "@veridex/shared";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { NextFunction, Request, Response } from "express";
@@ -7,19 +8,22 @@ import helmet from "helmet";
 import mongoose from "mongoose";
 import morgan from "morgan";
 
-import "./lib/loadEnv";
+loadEnv();
+
+import { closeQueues } from "./lib/queues";
+import { closeAllSseClients } from "./lib/sse";
+import { authMiddleware } from "./middleware/auth";
+import { closeRateLimiterRedis } from "./middleware/rateLimiter";
 import adminRouter from "./routes/admin";
 import analysesRouter from "./routes/analyses";
 import analyzeRouter from "./routes/analyze";
 import authRouter from "./routes/auth";
 import documentsRouter from "./routes/documents";
+import { eventsRouter, internalEventsRouter } from "./routes/events";
+import rootRouter from "./routes";
 import ingestRouter from "./routes/ingest";
 import metricsRouter from "./routes/metrics";
-import rootRouter from "./routes";
 import statsRouter from "./routes/stats";
-import { authMiddleware } from "./middleware/auth";
-import { initSocket } from "./lib/socket";
-import { startSocketBridge } from "./lib/socketBridge";
 
 export const app = express();
 
@@ -42,6 +46,7 @@ const CLIENT_URL = process.env.CLIENT_URL ?? "http://localhost:3000";
 const MONGODB_URI = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/veridex";
 
 let server: HTTPServer | null = null;
+let shuttingDown = false;
 
 app.use(helmet());
 app.use(
@@ -63,7 +68,9 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.use("/internal", internalEventsRouter);
 app.use("/api/auth", authRouter);
+app.use("/api/events", authMiddleware, eventsRouter);
 app.use("/api/ingest", authMiddleware, ingestRouter);
 app.use("/api/documents", authMiddleware, documentsRouter);
 app.use("/api/analyze", authMiddleware, analyzeRouter);
@@ -75,35 +82,40 @@ app.use("/api", rootRouter);
 
 app.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
-  res.status(err.status || 500).json({ error: err.message || "Internal server error" });
+  const status = err.status || 500;
+  const message =
+    process.env.NODE_ENV === "production" && status >= 500
+      ? "Internal server error"
+      : err.message || "Internal server error";
+  res.status(status).json({ error: message });
 });
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+async function shutdown(signal: string): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Received ${signal}, shutting down API gracefully...`);
 
-const connectToMongo = async (): Promise<void> => {
-  let connected = false;
-
-  while (!connected) {
-    try {
-      await mongoose.connect(MONGODB_URI);
-      connected = true;
-      console.log("MongoDB connected");
-    } catch (error) {
-      console.error("MongoDB connection failed, retrying in 5s", error);
-      await wait(5000);
+  closeAllSseClients();
+  await new Promise<void>((resolve) => {
+    if (!server) {
+      resolve();
+      return;
     }
-  }
-};
+    server.close(() => resolve());
+  });
+  await Promise.allSettled([closeQueues(), closeRateLimiterRedis(), mongoose.disconnect()]);
+  process.exit(0);
+}
+
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
 
 const startServer = async (): Promise<void> => {
   try {
     validateEnv();
-    await connectToMongo();
+    await connectToMongo(MONGODB_URI);
 
     server = createServer(app);
-    initSocket(server);
-    await startSocketBridge();
-
     server.listen(PORT, () => {
       console.log(`API listening on port ${PORT}`);
     });
