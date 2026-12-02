@@ -9,6 +9,7 @@ interface AuthStore {
   accessToken: string | null;
   isLoading: boolean;
   setAuth: (user: UserDTO, token: string) => void;
+  setUser: (user: UserDTO) => void;
   clearAuth: () => void;
   refreshToken: () => Promise<void>;
 }
@@ -20,6 +21,7 @@ export const useAuthStore = create<AuthStore>()(
       accessToken: null,
       isLoading: false,
       setAuth: (user, token) => set({ user, accessToken: token, isLoading: false }),
+      setUser: (user) => set({ user }),
       clearAuth: () => set({ user: null, accessToken: null, isLoading: false }),
       refreshToken: async () => {
         set({ isLoading: true });
@@ -32,13 +34,17 @@ export const useAuthStore = create<AuthStore>()(
           throw new Error("Session expired");
         }
         const data = await response.json();
-        set({ accessToken: data.accessToken, isLoading: false });
+        set((state) => ({
+          accessToken: data.accessToken,
+          user: data.user ?? state.user,
+          isLoading: false,
+        }));
       },
     }),
     {
       name: "veridex-auth",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ user: state.user, accessToken: state.accessToken }),
-    }
-  )
+    },
+  ),
 );

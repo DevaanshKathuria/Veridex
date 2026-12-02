@@ -6,6 +6,7 @@ const stageProgress: Record<string, number> = {
   CLEANING: 14,
   SEGMENTING: 20,
   EXTRACTING: 30,
+  QUEUED: 35,
   RETRIEVING: 46,
   RERANKING: 58,
   JUDGING: 70,
@@ -33,6 +34,7 @@ interface AnalysisStore {
   highlightedClaimId: string | null;
   error: string | null;
   startAnalysis: (analysisId: string) => void;
+  setClaims: (claims: ClaimDTO[]) => void;
   addClaim: (claim: ClaimDTO) => void;
   updateClaimVerdict: (claimId: string, verdict: VerdictData) => void;
   setManipulation: (tactics: ManipulationTactic[], score: number, label: string) => void;
@@ -41,7 +43,9 @@ interface AnalysisStore {
     band: number,
     label: string,
     summary: string,
-    breakdown?: Record<string, number>
+    breakdown?: Record<string, number>,
+    manipulationScore?: number,
+    manipulationLabel?: string,
   ) => void;
   setError: (message: string) => void;
   setStatus: (status: string, subtext?: string) => void;
@@ -69,6 +73,20 @@ const initialState = {
   error: null,
 };
 
+export function deriveManipulationSummary(analysis: Pick<AnalysisDTO, "manipulationTactics" | "manipulationScore" | "manipulationLabel">) {
+  const tactics = analysis.manipulationTactics ?? [];
+  const score =
+    typeof analysis.manipulationScore === "number" && analysis.manipulationScore > 0
+      ? analysis.manipulationScore
+      : tactics.length
+        ? Math.min(100, Math.round((tactics.reduce((sum, item) => sum + item.intensityScore, 0) / tactics.length) * 100))
+        : 0;
+  const label =
+    analysis.manipulationLabel ||
+    (score < 10 ? "None" : score < 30 ? "Low" : score < 55 ? "Moderate" : score < 75 ? "High" : "Severe");
+  return { score, label };
+}
+
 export const useAnalysisStore = create<AnalysisStore>((set) => ({
   ...initialState,
   startAnalysis: (analysisId) =>
@@ -80,6 +98,7 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
       pipelineSubtext: "Extracting atomic claims...",
       progress: stageProgress.EXTRACTING,
     }),
+  setClaims: (claims) => set({ claims }),
   addClaim: (claim) =>
     set((state) => {
       const exists = state.claims.some((item) => item.claimId === claim.claimId);
@@ -95,8 +114,11 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
               confidence: verdict.confidence ?? claim.confidence,
               reasoning: verdict.reasoning ?? claim.reasoning,
               temporalVerdict: verdict.temporalVerdict ?? claim.temporalVerdict,
+              numericalConsistencyScore: verdict.numericalConsistencyScore ?? claim.numericalConsistencyScore,
+              supportingEvidence: verdict.supportingEvidence ?? claim.supportingEvidence,
+              contradictingEvidence: verdict.contradictingEvidence ?? claim.contradictingEvidence,
             }
-          : claim
+          : claim,
       );
       const judged = claims.filter((claim) => claim.verdict).length;
       return {
@@ -117,19 +139,21 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
       pipelineSubtext: "Scanning framing, certainty, and emotional loading...",
       progress: stageProgress.MANIPULATION,
     }),
-  setComplete: (score, band, label, summary, breakdown = {}) =>
-    set({
+  setComplete: (score, band, label, summary, breakdown = {}, manipulationScore, manipulationLabel) =>
+    set((state) => ({
       credibilityScore: score,
       confidenceBand: band,
       credibilityLabel: label,
       scoreBreakdown: breakdown,
       summary,
+      manipulationScore: manipulationScore ?? state.manipulationScore,
+      manipulationLabel: manipulationLabel ?? state.manipulationLabel,
       status: "COMPLETE",
       pipelineStage: "COMPLETE",
       pipelineSubtext: "Credibility report complete.",
       progress: 100,
       error: null,
-    }),
+    })),
   setError: (message) =>
     set({
       error: message,
@@ -145,8 +169,9 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
       pipelineSubtext: subtext ?? status.replaceAll("_", " "),
       progress: stageProgress[status] ?? 50,
     }),
-  hydrateAnalysis: (analysis) =>
-    set({
+  hydrateAnalysis: (analysis) => {
+    const manipulation = deriveManipulationSummary(analysis);
+    return set({
       currentAnalysisId: analysis._id || analysis.id || null,
       status: analysis.status,
       claims: analysis.claims ?? [],
@@ -156,10 +181,13 @@ export const useAnalysisStore = create<AnalysisStore>((set) => ({
       scoreBreakdown: analysis.scoreBreakdown ?? null,
       summary: analysis.summary ?? null,
       manipulationTactics: analysis.manipulationTactics ?? [],
+      manipulationScore: manipulation.score,
+      manipulationLabel: manipulation.label,
       pipelineStage: analysis.status,
       pipelineSubtext: analysis.status === "COMPLETE" ? "Credibility report complete." : analysis.status,
       progress: stageProgress[analysis.status] ?? 100,
-    }),
+    });
+  },
   highlightClaim: (claimId) => set({ highlightedClaimId: claimId }),
   reset: () => set(initialState),
 }));

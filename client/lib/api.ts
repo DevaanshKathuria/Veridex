@@ -6,6 +6,20 @@ const api = axios.create({
   withCredentials: true,
 });
 
+let refreshPromise: Promise<void> | null = null;
+
+export function refreshSessionOnce(): Promise<void> {
+  if (!refreshPromise) {
+    refreshPromise = useAuthStore
+      .getState()
+      .refreshToken()
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
+}
+
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().accessToken;
   if (token) config.headers.Authorization = `Bearer ${token}`;
@@ -18,13 +32,13 @@ api.interceptors.response.use(
     const original = error.config;
     if (error.response?.status === 401 && original && !original._retry) {
       original._retry = true;
-      await useAuthStore.getState().refreshToken();
+      await refreshSessionOnce();
       const token = useAuthStore.getState().accessToken;
       original.headers.Authorization = `Bearer ${token}`;
       return api(original);
     }
     return Promise.reject(error);
-  }
+  },
 );
 
 export const authAPI = {
@@ -34,6 +48,10 @@ export const authAPI = {
   logout: () => api.post("/api/auth/logout"),
   me: () => api.get("/api/auth/me"),
   refresh: () => api.post("/api/auth/refresh"),
+  updatePassword: (data: { currentPassword: string; newPassword: string }) =>
+    api.patch("/api/auth/password", data),
+  deleteAccount: (data: { confirmEmail: string }) =>
+    api.delete("/api/auth/me", { data }),
 };
 
 export const ingestAPI = {
@@ -46,6 +64,7 @@ export const ingestAPI = {
 export const analyzeAPI = {
   start: (documentId: string) => api.post("/api/analyze", { documentId }),
   getOne: (id: string) => api.get(`/api/analyses/${id}`),
+  getShared: (id: string) => api.get(`/api/analyses/${id}/share`),
   getAll: (params?: Record<string, unknown>) => api.get("/api/analyses", { params }),
   delete: (id: string) => api.delete(`/api/analyses/${id}`),
 };

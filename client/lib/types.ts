@@ -6,11 +6,23 @@ export type VerdictStatus =
   | "INSUFFICIENT_EVIDENCE"
   | string;
 
+export type IngestInputKey = "text" | "url" | "pdf" | "transcript" | "tweet" | "product";
+
+export const API_INPUT_TYPES: Record<IngestInputKey, string> = {
+  text: "raw_text",
+  url: "article_url",
+  pdf: "pdf_upload",
+  transcript: "transcript_upload",
+  tweet: "tweet_text",
+  product: "product_claim",
+};
+
 export interface UserDTO {
   id: string;
   name: string;
   email: string;
   plan: "FREE" | "PRO" | string;
+  role?: "USER" | "ADMIN" | string;
   analysesCount?: number;
   dailyAnalysesUsed?: number;
 }
@@ -24,10 +36,11 @@ export interface EvidenceChunk {
   sourceUrl?: string;
   sourceType?: string;
   reliabilityTier?: number;
-  publicationDate?: string;
+  publicationDate?: string | null;
   rerankerScore?: number;
   nliScore?: number;
   nliConfidence?: number;
+  nliStance?: string;
   stance?: string;
 }
 
@@ -36,13 +49,17 @@ export interface VerdictData {
   confidence?: number;
   reasoning?: string;
   sufficiencyScore?: number;
-  temporalVerdict?: string;
+  temporalVerdict?: string | null;
+  numericalConsistencyScore?: number | null;
+  supportingEvidence?: EvidenceChunk[];
+  contradictingEvidence?: EvidenceChunk[];
 }
 
 export interface ClaimDTO {
   claimId: string;
-  text: string;
-  claimText?: string;
+  claimText: string;
+  text?: string;
+  normalizedClaim?: string;
   sentence?: string;
   charOffset?: number;
   charEnd?: number;
@@ -56,10 +73,10 @@ export interface ClaimDTO {
   };
   verdict?: VerdictStatus | null;
   confidence?: number | null;
-  reasoning?: string;
-  temporalVerdict?: string;
+  reasoning?: string | null;
+  temporalVerdict?: string | null;
   numericalValues?: Array<Record<string, unknown>>;
-  numericalConsistencyScore?: number;
+  numericalConsistencyScore?: number | null;
   supportingEvidence?: EvidenceChunk[];
   contradictingEvidence?: EvidenceChunk[];
 }
@@ -78,26 +95,38 @@ export interface AnalysisDTO {
   id?: string;
   documentId?: string;
   userId?: string;
+  inputSnippet?: string | null;
   status: string;
   claims?: ClaimDTO[];
   manipulationTactics?: ManipulationTactic[];
-  credibilityScore?: number;
-  confidenceBand?: number;
-  credibilityLabel?: string;
-  scoreBreakdown?: Record<string, number>;
-  summary?: string;
+  manipulationScore?: number;
+  manipulationLabel?: string | null;
+  credibilityScore?: number | null;
+  confidenceBand?: number | null;
+  credibilityLabel?: string | null;
+  scoreBreakdown?: Record<string, number> | null;
+  summary?: string | null;
   claimsCount?: number;
   verifiedCount?: number;
   disputedCount?: number;
   falseCount?: number;
-  inputSnippet?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface DocumentSentenceDTO {
+  index: number;
+  text: string;
+  paragraphIndex: number;
+  charOffset: number;
+  charEnd: number;
 }
 
 export interface DocumentDTO {
   _id: string;
   id?: string;
+  sourceTitle?: string | null;
+  sourceUrl?: string | null;
   title?: string;
   fileName?: string;
   inputType?: string;
@@ -106,7 +135,7 @@ export interface DocumentDTO {
   charCount?: number;
   sentenceCount?: number;
   cleanedText?: string;
-  sentences?: string[];
+  sentences?: DocumentSentenceDTO[];
   createdAt?: string;
 }
 
