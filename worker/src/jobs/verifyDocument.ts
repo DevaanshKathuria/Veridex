@@ -1,12 +1,14 @@
+import {
+  Analysis,
+  AnalysisStatus,
+  Document,
+  PerformanceLog,
+  RetrievalLog,
+} from "@veridex/shared";
 import { Job } from "bullmq";
-
 import axios from "axios";
 
-import { emitToUser } from "../lib/emitToUser";
-import Analysis, { AnalysisStatus } from "../models/Analysis";
-import Document from "../models/Document";
-import PerformanceLog from "../models/PerformanceLog";
-import RetrievalLog from "../models/RetrievalLog";
+import { emitToUser } from "../lib/events";
 
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL ?? "http://localhost:8000";
 
@@ -22,16 +24,16 @@ async function updateAnalysisStatus(analysisId: string, userId: string, status: 
   });
 }
 
-function averageConfidence(verdicts: any[]): number | null {
+function averageConfidence(verdicts: Array<{ confidence?: number | null }>): number | null {
   if (verdicts.length === 0) {
     return null;
   }
   return verdicts.reduce((sum, verdict) => sum + Number(verdict.confidence ?? 0), 0) / verdicts.length;
 }
 
-function averageEvidenceQuality(claims: any[]): number | null {
+function averageEvidenceQuality(claims: Array<{ supportingEvidence?: Array<{ reliabilityTier?: number }>; contradictingEvidence?: Array<{ reliabilityTier?: number }> }>): number | null {
   const tiers = claims.flatMap((claim) =>
-    [...(claim.supportingEvidence ?? []), ...(claim.contradictingEvidence ?? [])].map((evidence: any) =>
+    [...(claim.supportingEvidence ?? []), ...(claim.contradictingEvidence ?? [])].map((evidence) =>
       Number(evidence.reliabilityTier ?? 4),
     ),
   );
@@ -50,7 +52,10 @@ export async function processVerificationJob(job: Job): Promise<void> {
   const startTime = Date.now();
 
   try {
-    const [analysis, doc] = await Promise.all([Analysis.findById(analysisId), Document.findById(documentId)]);
+    const [analysis, doc] = await Promise.all([
+      Analysis.findById(analysisId).lean(),
+      Document.findById(documentId).lean(),
+    ]);
 
     if (!analysis || !doc) {
       throw new Error("Analysis or document not found");
@@ -60,6 +65,7 @@ export async function processVerificationJob(job: Job): Promise<void> {
     await emitToUser(userId, "analysis:started", {
       analysisId,
       totalClaims: analysis.claims.length,
+      claims: analysis.claims,
     });
 
     const retrievalStart = Date.now();
@@ -71,22 +77,39 @@ export async function processVerificationJob(job: Job): Promise<void> {
       },
       { timeout: 300_000 },
     );
-    const retrievalLatency = Date.now() - retrievalStart;
+    const retrievalLatency = Number(retrievalResult.data.latencyMs ?? Date.now() - retrievalStart);
+    const evidenceMap = retrievalResult.data.evidenceMap ?? {};
+    const claimStats = (retrievalResult.data.claimStats ?? {}) as Record<
+      string,
+      {
+        denseResults?: number;
+        bm25Results?: number;
+        fusedResults?: number;
+        rerankedResults?: number;
+        rerankerLatencyMs?: number;
+        cacheHit?: boolean;
+        latencyMs?: number;
+      }
+    >;
 
-    for (const claimId of Object.keys(retrievalResult.data.evidenceMap ?? {})) {
-      await RetrievalLog.create({
+    const retrievalLogs = Object.keys(evidenceMap).map((claimId) => {
+      const stat = claimStats[claimId] ?? {};
+      const chunks = Array.isArray(evidenceMap[claimId]) ? evidenceMap[claimId] : [];
+      return {
         analysisId,
         claimId,
-        strategy: "hybrid_reranked",
-        denseResults: 15,
-        bm25Results: 15,
-        fusedResults: 20,
-        rerankedResults: 6,
-        latencyMs: analysis.claims.length > 0 ? retrievalLatency / analysis.claims.length : retrievalLatency,
-      });
+        strategy: "hybrid_reranked" as const,
+        denseResults: stat.denseResults ?? 0,
+        bm25Results: stat.bm25Results ?? 0,
+        fusedResults: stat.fusedResults ?? 0,
+        rerankedResults: stat.rerankedResults ?? chunks.length,
+        latencyMs: stat.latencyMs ?? (analysis.claims.length > 0 ? retrievalLatency / analysis.claims.length : retrievalLatency),
+      };
+    });
+    if (retrievalLogs.length > 0) {
+      await RetrievalLog.insertMany(retrievalLogs);
     }
 
-    await updateAnalysisStatus(analysisId, userId, "RERANKING");
     await updateAnalysisStatus(analysisId, userId, "JUDGING");
 
     const verifyStart = Date.now();
@@ -94,63 +117,66 @@ export async function processVerificationJob(job: Job): Promise<void> {
       `${ML_SERVICE_URL}/process/verify`,
       {
         claims: analysis.claims,
-        evidenceMap: retrievalResult.data.evidenceMap,
+        evidenceMap,
       },
       { timeout: 120_000 },
     );
-    const judgeLatency = Date.now() - verifyStart;
+    const judgeLatency = Number(verifyResult.data.latencyMs ?? Date.now() - verifyStart);
+    const verdicts = Array.isArray(verifyResult.data.verdicts) ? verifyResult.data.verdicts : [];
 
-    const updatedClaims = analysis.claims.map((claim: any) => {
-      const verdict = verifyResult.data.verdicts.find((item: any) => item.claimId === claim.claimId);
-      const evidence = retrievalResult.data.evidenceMap?.[claim.claimId] ?? [];
+    const updatedClaims = analysis.claims.map((rawClaim) => {
+      const verdict = verdicts.find((item: { claimId: string }) => item.claimId === rawClaim.claimId);
+      const evidence = Array.isArray(evidenceMap[rawClaim.claimId]) ? evidenceMap[rawClaim.claimId] : [];
       if (!verdict) {
-        return { ...claim.toObject(), processingStatus: "failed" };
+        return { ...rawClaim, processingStatus: "failed" as const };
       }
 
-      const supporting = evidence.filter((item: any) =>
-        verdict.supportingChunkIds.some((chunkId: string) => item.chunkId === chunkId || chunkId.includes(item.chunkId)),
-      );
-      const contradicting = evidence.filter((item: any) =>
-        verdict.contradictingChunkIds.some((chunkId: string) => item.chunkId === chunkId || chunkId.includes(item.chunkId)),
-      );
+      const supportingIds = new Set<string>(verdict.supportingChunkIds ?? []);
+      const contradictingIds = new Set<string>(verdict.contradictingChunkIds ?? []);
+      const supporting = evidence.filter((item: { chunkId: string }) => supportingIds.has(item.chunkId));
+      const contradicting = evidence.filter((item: { chunkId: string }) => contradictingIds.has(item.chunkId));
 
       void emitToUser(userId, "verdict:ready", {
         analysisId,
-        claimId: claim.claimId,
+        claimId: rawClaim.claimId,
         verdict: verdict.verdict,
         confidence: verdict.confidence,
         reasoning: verdict.reasoning,
+        temporalVerdict: verdict.temporalVerdict ?? rawClaim.temporalVerdict ?? null,
+        numericalConsistencyScore: verdict.numericalConsistencyScore ?? rawClaim.numericalConsistencyScore ?? null,
+        supportingEvidence: supporting,
+        contradictingEvidence: contradicting,
       });
 
       return {
-        ...claim.toObject(),
+        ...rawClaim,
         verdict: verdict.verdict,
-        temporalVerdict: verdict.temporalVerdict ?? claim.temporalVerdict ?? null,
+        temporalVerdict: verdict.temporalVerdict ?? rawClaim.temporalVerdict ?? null,
         confidence: verdict.confidence,
         reasoning: verdict.reasoning,
         evidenceSufficiency: verdict.evidenceSufficiency,
         supportingEvidence: supporting,
         contradictingEvidence: contradicting,
         stanceBreakdown: verdict.stanceBreakdown,
-        numericalConsistencyScore: verdict.numericalConsistencyScore ?? claim.numericalConsistencyScore ?? null,
-        calibrationOverrideApplied: verdict.calibrationOverrideApplied,
-        processingStatus: "complete",
+        numericalConsistencyScore: verdict.numericalConsistencyScore ?? rawClaim.numericalConsistencyScore ?? null,
+        calibrationOverrideApplied: Boolean(verdict.calibrationOverrideApplied),
+        processingStatus: "complete" as const,
       };
     });
 
     const counts = {
-      verifiedCount: updatedClaims.filter((claim: any) => claim.verdict === "VERIFIED").length,
-      disputedCount: updatedClaims.filter((claim: any) => claim.verdict === "DISPUTED").length,
-      falseCount: updatedClaims.filter((claim: any) => claim.verdict === "FALSE").length,
-      unsupportedCount: updatedClaims.filter((claim: any) => claim.verdict === "UNSUPPORTED").length,
-      insufficientCount: updatedClaims.filter((claim: any) => claim.verdict === "INSUFFICIENT_EVIDENCE").length,
+      verifiedCount: updatedClaims.filter((claim) => claim.verdict === "VERIFIED").length,
+      disputedCount: updatedClaims.filter((claim) => claim.verdict === "DISPUTED").length,
+      falseCount: updatedClaims.filter((claim) => claim.verdict === "FALSE").length,
+      unsupportedCount: updatedClaims.filter((claim) => claim.verdict === "UNSUPPORTED").length,
+      insufficientCount: updatedClaims.filter((claim) => claim.verdict === "INSUFFICIENT_EVIDENCE").length,
     };
 
     await Analysis.findByIdAndUpdate(analysisId, {
       claims: updatedClaims,
       ...counts,
       processingTimeMs: Date.now() - startTime,
-      avgConfidence: averageConfidence(verifyResult.data.verdicts ?? []),
+      avgConfidence: averageConfidence(verdicts),
       avgEvidenceQuality: averageEvidenceQuality(updatedClaims),
     });
 
@@ -161,7 +187,7 @@ export async function processVerificationJob(job: Job): Promise<void> {
       {
         originalText: doc.cleanedText,
         claims: updatedClaims,
-        verdicts: verifyResult.data.verdicts,
+        verdicts,
       },
       { timeout: 60_000 },
     );
@@ -180,16 +206,18 @@ export async function processVerificationJob(job: Job): Promise<void> {
       `${ML_SERVICE_URL}/process/score`,
       {
         claims: updatedClaims,
-        verdicts: verifyResult.data.verdicts,
+        verdicts,
         manipulationResult: manipResult.data,
       },
       { timeout: 30_000 },
     );
-    const scoringLatency = Date.now() - scoreStart;
+    const scoringLatency = Number(scoreResult.data.latencyMs ?? Date.now() - scoreStart);
 
     await Analysis.findByIdAndUpdate(analysisId, {
       status: "COMPLETE",
       manipulationTactics: manipResult.data.tacticsDetected,
+      manipulationScore: Number(manipResult.data.overallManipulationScore ?? 0),
+      manipulationLabel: manipResult.data.manipulationLabel ?? "None",
       credibilityScore: scoreResult.data.credibilityScore,
       confidenceBand: scoreResult.data.confidenceBand,
       credibilityLabel: scoreResult.data.credibilityLabel,
@@ -203,22 +231,39 @@ export async function processVerificationJob(job: Job): Promise<void> {
     await emitToUser(userId, "analysis:complete", {
       analysisId,
       credibilityScore: scoreResult.data.credibilityScore,
+      confidenceBand: scoreResult.data.confidenceBand,
       credibilityLabel: scoreResult.data.credibilityLabel,
+      scoreBreakdown: scoreResult.data.scoreBreakdown,
       summary: scoreResult.data.summary,
+      manipulationScore: Number(manipResult.data.overallManipulationScore ?? 0),
+      manipulationLabel: manipResult.data.manipulationLabel ?? "None",
     });
+
+    const statValues = Object.values(claimStats);
+    const cacheHits = statValues.filter((item) => item.cacheHit).length;
+    const cacheHitRate = statValues.length > 0 ? cacheHits / statValues.length : 0;
+    const rerankerLatencyMs = statValues.reduce((sum, item) => sum + Number(item.rerankerLatencyMs ?? 0), 0);
+    const totalChunksRetrieved = Object.values(evidenceMap).reduce(
+      (sum: number, list) => sum + (Array.isArray(list) ? list.length : 0),
+      0,
+    );
+    const totalTokensUsed =
+      Number(verifyResult.data.tokensUsed ?? 0) +
+      Number(manipResult.data.tokensUsed ?? 0) +
+      Number(scoreResult.data.tokensUsed ?? 0);
 
     await PerformanceLog.create({
       analysisId,
       totalLatencyMs: Date.now() - startTime,
       extractionLatencyMs: 0,
       retrievalLatencyMs: retrievalLatency,
-      rerankerLatencyMs: 0,
+      rerankerLatencyMs,
       judgmentLatencyMs: judgeLatency,
       scoringLatencyMs: scoringLatency,
-      cacheHitRate: 0,
+      cacheHitRate,
       claimsCount: analysis.claims.length,
-      chunksRetrieved: analysis.claims.length * 6,
-      openaiTokensUsed: 0,
+      chunksRetrieved: totalChunksRetrieved,
+      openaiTokensUsed: totalTokensUsed,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Verification failed";
@@ -229,6 +274,7 @@ export async function processVerificationJob(job: Job): Promise<void> {
     await emitToUser(userId, "analysis:failed", {
       analysisId,
       error: message,
+      message,
     });
     throw error;
   }

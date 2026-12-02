@@ -1,10 +1,8 @@
+import { Document, DocumentStatus, IngestionLog } from "@veridex/shared";
 import { Job } from "bullmq";
-
 import axios from "axios";
 
-import { emitToUser } from "../lib/emitToUser";
-import Document, { DocumentStatus } from "../models/Document";
-import IngestionLog from "../models/IngestionLog";
+import { emitToUser } from "../lib/events";
 
 const ML_SERVICE_URL = process.env.ML_SERVICE_URL ?? "http://localhost:8000";
 
@@ -26,39 +24,49 @@ export async function processIngestionJob(job: Job): Promise<void> {
   let inputType = "unknown";
 
   try {
-    await updateStatus(documentId, userId, "CLEANING");
-
     const doc = await Document.findById(documentId);
     if (!doc) {
       throw new Error("Document not found");
     }
 
     inputType = doc.inputType;
+    let cleanedText = doc.cleanedText;
+    let sentences = doc.sentences;
+    let charCount = doc.charCount;
+    let sentenceCount = doc.sentenceCount;
 
-    const ingestResult = await axios.post(
-      `${ML_SERVICE_URL}/process/ingest`,
-      {
-        text: doc.rawText,
-        inputType: doc.inputType,
-        metadata: {
-          sourceUrl: doc.sourceUrl,
-          sourceTitle: doc.sourceTitle,
-          sourceAuthor: doc.sourceAuthor,
+    // API already runs /process/ingest for deduplication; only re-run if missing.
+    if (!cleanedText || sentences.length === 0) {
+      await updateStatus(documentId, userId, "CLEANING");
+      const ingestResult = await axios.post(
+        `${ML_SERVICE_URL}/process/ingest`,
+        {
+          text: doc.rawText,
+          inputType: doc.inputType,
+          metadata: {
+            sourceUrl: doc.sourceUrl,
+            sourceTitle: doc.sourceTitle,
+            sourceAuthor: doc.sourceAuthor,
+          },
         },
-      },
-      { timeout: 30_000 },
-    );
+        { timeout: 30_000 },
+      );
 
-    await updateStatus(documentId, userId, "SEGMENTING");
+      await updateStatus(documentId, userId, "SEGMENTING");
+      cleanedText = ingestResult.data.cleanedText;
+      sentences = ingestResult.data.sentences;
+      charCount = ingestResult.data.charCount;
+      sentenceCount = ingestResult.data.sentenceCount;
 
-    await Document.findByIdAndUpdate(documentId, {
-      cleanedText: ingestResult.data.cleanedText,
-      sentences: ingestResult.data.sentences,
-      charCount: ingestResult.data.charCount,
-      sentenceCount: ingestResult.data.sentenceCount,
-      language: ingestResult.data.language,
-      contentHash: ingestResult.data.contentHash,
-    });
+      await Document.findByIdAndUpdate(documentId, {
+        cleanedText,
+        sentences,
+        charCount,
+        sentenceCount,
+        language: ingestResult.data.language,
+        contentHash: ingestResult.data.contentHash,
+      });
+    }
 
     await updateStatus(documentId, userId, "EXTRACTING_CLAIMS");
 
@@ -66,26 +74,33 @@ export async function processIngestionJob(job: Job): Promise<void> {
       `${ML_SERVICE_URL}/process/extract`,
       {
         documentId,
-        cleanedText: ingestResult.data.cleanedText,
-        sentences: ingestResult.data.sentences,
+        cleanedText,
+        sentences,
       },
       { timeout: 60_000 },
     );
 
-    await updateStatus(documentId, userId, "READY");
+    const extractedClaims = Array.isArray(extractResult.data.claims) ? extractResult.data.claims : [];
+    await Document.findByIdAndUpdate(documentId, {
+      claims: extractedClaims,
+      status: "READY",
+      errorMessage: null,
+    });
+
+    await emitToUser(userId, "ingestion:status", { documentId, status: "READY" });
 
     await IngestionLog.create({
       documentId,
       inputType: doc.inputType,
       status: "success",
       latencyMs: Date.now() - startTime,
-      charCount: ingestResult.data.charCount,
-      sentenceCount: ingestResult.data.sentenceCount,
+      charCount,
+      sentenceCount,
     });
 
     await emitToUser(userId, "ingestion:complete", {
       documentId,
-      claimsExtracted: Array.isArray(extractResult.data.claims) ? extractResult.data.claims.length : 0,
+      claimsExtracted: extractedClaims.length,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown ingestion error";

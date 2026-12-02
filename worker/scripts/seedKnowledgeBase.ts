@@ -4,38 +4,9 @@ import crypto from "node:crypto";
 
 import { Client as ElasticsearchClient } from "@elastic/elasticsearch";
 import { Pinecone } from "@pinecone-database/pinecone";
+import { loadEnv } from "@veridex/shared";
 import axios from "axios";
 import IORedis from "ioredis";
-import mongoose from "mongoose";
-
-function loadEnv(): void {
-  const candidates = [path.resolve(process.cwd(), ".env"), path.resolve(process.cwd(), "..", ".env")];
-  for (const filePath of candidates) {
-    try {
-      const contents = require("node:fs").readFileSync(filePath, "utf8") as string;
-      for (const line of contents.split(/\r?\n/)) {
-        const trimmed = line.trim();
-        if (!trimmed || trimmed.startsWith("#") || !trimmed.includes("=")) continue;
-        const [key, ...parts] = trimmed.split("=");
-        if (process.env[key] === undefined) process.env[key] = parts.join("=").replace(/^['"]|['"]$/g, "");
-      }
-    } catch {
-      // Ignore missing .env files; Docker Compose injects env directly.
-    }
-  }
-  if (!require("node:fs").existsSync("/.dockerenv")) {
-    const replacements: Record<string, [string, string]> = {
-      MONGODB_URI: ["mongodb://mongodb:", "mongodb://127.0.0.1:"],
-      REDIS_URL: ["redis://redis:", "redis://127.0.0.1:"],
-      ML_SERVICE_URL: ["http://ml:", "http://127.0.0.1:"],
-      ELASTICSEARCH_URL: ["http://elasticsearch:", "http://127.0.0.1:"],
-    };
-    for (const [key, [from, to]] of Object.entries(replacements)) {
-      const value = process.env[key];
-      if (value?.startsWith(from)) process.env[key] = value.replace(from, to);
-    }
-  }
-}
 
 loadEnv();
 
@@ -61,7 +32,6 @@ type FalsehoodSeed = {
   explanation: string;
 };
 
-const MONGODB_URI = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/veridex";
 const REDIS_URL = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
 const ELASTICSEARCH_URL = process.env.ELASTICSEARCH_URL ?? "http://127.0.0.1:9200";
 const PINECONE_API_KEY = process.env.PINECONE_API_KEY ?? "";
@@ -74,6 +44,7 @@ const EMBEDDING_MODEL = process.env.EMBEDDING_MODEL ?? "text-embedding-3-small";
 const EMBEDDING_DIMENSIONS = Number(process.env.EMBEDDING_DIMENSIONS ?? 384);
 const FORCE_REEMBED = ["1", "true", "yes"].includes((process.env.FORCE_REEMBED ?? "false").toLowerCase());
 const EVIDENCE_INDEX = "veridex-evidence";
+const EMBEDDING_CACHE_TTL_SECONDS = 604_800; // 7 days, matching ml/app/cache.py
 
 const redis = new IORedis(REDIS_URL, { maxRetriesPerRequest: null });
 const es = new ElasticsearchClient({ node: ELASTICSEARCH_URL });
@@ -118,6 +89,21 @@ const countryCodes = [
   "KE", "ET", "GH", "CL", "CO", "PE", "NZ", "DK", "FI", "PT", "GR", "CZ",
 ];
 
+async function mapConcurrent<T, R>(items: T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+
+  async function worker(): Promise<void> {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await fn(items[index]);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+  return results;
+}
+
 function chunkText(text: string, maxLength = 900): string[] {
   const sentences = text.match(/[^.!?]+[.!?]+/g) ?? [text];
   const chunks: string[] = [];
@@ -155,9 +141,9 @@ async function withEmbeddingRetry<T>(operation: () => Promise<T>): Promise<T> {
       return await operation();
     } catch (error) {
       lastError = error;
-      const status = Number((error as any)?.response?.status ?? 0);
+      const status = Number((error as { response?: { status?: number } })?.response?.status ?? 0);
       if (status !== 429 && status < 500) throw error;
-      const retryAfter = Number((error as any)?.response?.headers?.["retry-after"] ?? 0);
+      const retryAfter = Number((error as { response?: { headers?: Record<string, string> } })?.response?.headers?.["retry-after"] ?? 0);
       const delayMs = retryAfter > 0 ? retryAfter * 1_000 : Math.min(2 ** attempt * 1_000, 30_000);
       console.warn(`Embedding request limited (HTTP ${status || "network"}); retrying in ${delayMs / 1_000}s.`);
       await new Promise((resolve) => setTimeout(resolve, delayMs));
@@ -166,36 +152,52 @@ async function withEmbeddingRetry<T>(operation: () => Promise<T>): Promise<T> {
   throw lastError;
 }
 
+function embeddingCacheKey(text: string): string {
+  const modelKey = `${EMBEDDING_PROVIDER}:${EMBEDDING_MODEL}:${EMBEDDING_DIMENSIONS}`;
+  const hash = crypto.createHash("sha256").update(`${modelKey}:${text}`).digest("hex");
+  return `emb:${hash}`;
+}
+
 async function getEmbedding(text: string): Promise<number[]> {
-  const cacheKey = `embedding:${EMBEDDING_PROVIDER}:${EMBEDDING_MODEL}:${crypto.createHash("sha256").update(text).digest("hex")}`;
+  if (!AI_API_KEY) {
+    // Never cache deterministic fallback vectors in Redis under a live provider key.
+    return deterministicEmbedding(text);
+  }
+
+  const cacheKey = embeddingCacheKey(text);
   const cached = await redis.get(cacheKey);
   if (cached) return JSON.parse(cached) as number[];
 
-  let embedding = deterministicEmbedding(text);
-  if (AI_API_KEY && EMBEDDING_PROVIDER === "gemini") {
+  let embedding: number[];
+  if (EMBEDDING_PROVIDER === "gemini") {
     const model = EMBEDDING_MODEL.replace(/^models\//, "");
-    const response = await withEmbeddingRetry(() => axios.post(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent`,
-      {
-        model: `models/${model}`,
-        content: { parts: [{ text }] },
-        taskType: "RETRIEVAL_DOCUMENT",
-        outputDimensionality: EMBEDDING_DIMENSIONS,
-      },
-      { headers: { "x-goog-api-key": AI_API_KEY }, timeout: 30_000 },
-    ));
-    embedding = response.data.embedding.values;
-    const norm = Math.sqrt(embedding.reduce((sum, value) => sum + value * value, 0)) || 1;
-    embedding = embedding.map((value) => value / norm);
-  } else if (AI_API_KEY && EMBEDDING_PROVIDER === "openai") {
-    const response = await withEmbeddingRetry(() => axios.post(
-      `${AI_BASE_URL}/embeddings`,
-      { model: EMBEDDING_MODEL, input: text, dimensions: EMBEDDING_DIMENSIONS },
-      { headers: { Authorization: `Bearer ${AI_API_KEY}` }, timeout: 30_000 },
-    ));
-    embedding = response.data.data[0].embedding;
+    const response = await withEmbeddingRetry(() =>
+      axios.post(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent`,
+        {
+          model: `models/${model}`,
+          content: { parts: [{ text }] },
+          taskType: "RETRIEVAL_DOCUMENT",
+          outputDimensionality: EMBEDDING_DIMENSIONS,
+        },
+        { headers: { "x-goog-api-key": AI_API_KEY }, timeout: 30_000 },
+      ),
+    );
+    const raw = response.data.embedding.values as number[];
+    const norm = Math.sqrt(raw.reduce((sum, value) => sum + value * value, 0)) || 1;
+    embedding = raw.map((value) => value / norm);
+  } else {
+    const response = await withEmbeddingRetry(() =>
+      axios.post(
+        `${AI_BASE_URL}/embeddings`,
+        { model: EMBEDDING_MODEL, input: text, dimensions: EMBEDDING_DIMENSIONS },
+        { headers: { Authorization: `Bearer ${AI_API_KEY}` }, timeout: 30_000 },
+      ),
+    );
+    embedding = response.data.data[0].embedding as number[];
   }
-  await redis.set(cacheKey, JSON.stringify(embedding), "EX", 60 * 60 * 24 * 30);
+
+  await redis.set(cacheKey, JSON.stringify(embedding), "EX", EMBEDDING_CACHE_TTL_SECONDS);
   return embedding;
 }
 
@@ -220,90 +222,72 @@ async function ensureElasticsearchIndex(): Promise<void> {
   });
 }
 
-async function pineconeExists(chunkId: string): Promise<boolean> {
-  if (!pinecone) return false;
-  const index = pinecone.index(PINECONE_INDEX_NAME);
-  try {
-    const result = await (index.namespace(PINECONE_NAMESPACE) as any).fetch([chunkId]);
-    return Boolean(result.records?.[chunkId]);
-  } catch {
-    return false;
+async function pineconeExistsBatch(chunkIds: string[]): Promise<Set<string>> {
+  const existing = new Set<string>();
+  if (!pinecone || FORCE_REEMBED || chunkIds.length === 0) return existing;
+  const index = pinecone.index(PINECONE_INDEX_NAME).namespace(PINECONE_NAMESPACE);
+
+  for (let i = 0; i < chunkIds.length; i += 100) {
+    const batch = chunkIds.slice(i, i + 100);
+    try {
+      const result = await (index as unknown as { fetch: (ids: string[]) => Promise<{ records?: Record<string, unknown> }> }).fetch(batch);
+      for (const id of Object.keys(result.records ?? {})) {
+        existing.add(id);
+      }
+    } catch {
+      // Fall through and upsert if fetch fails.
+    }
   }
+  return existing;
 }
 
-async function upsertChunk(chunk: SeedChunk): Promise<"inserted" | "skipped"> {
-  const exists = FORCE_REEMBED ? false : await pineconeExists(chunk.chunkId);
-  const embedding = exists ? [] : await getEmbedding(chunk.chunkText);
-
-  if (!exists && pinecone) {
-    const index = pinecone.index(PINECONE_INDEX_NAME);
-    await index.namespace(PINECONE_NAMESPACE).upsert({
-      records: [
-        {
-          id: chunk.chunkId,
-          values: embedding,
-          metadata: {
-            chunkText: chunk.chunkText,
-            source: chunk.source,
-            sourceType: chunk.sourceType,
-            sourceUrl: chunk.sourceUrl,
-            reliabilityTier: chunk.reliabilityTier,
-            publicationDate: chunk.publicationDate ?? "",
-            topicTags: chunk.topicTags,
-            language: chunk.language,
-          },
-        },
-      ],
-    });
+async function bulkIndexElasticsearch(chunks: SeedChunk[]): Promise<void> {
+  for (let i = 0; i < chunks.length; i += 200) {
+    const batch = chunks.slice(i, i + 200);
+    const operations = batch.flatMap((chunk) => [
+      { index: { _index: EVIDENCE_INDEX, _id: chunk.chunkId } },
+      chunk,
+    ]);
+    await es.bulk({ operations });
   }
-
-  await es.index({
-    index: EVIDENCE_INDEX,
-    id: chunk.chunkId,
-    document: chunk,
-  });
-  return exists ? "skipped" : "inserted";
 }
 
 async function wikipediaChunks(): Promise<SeedChunk[]> {
   const topics = Array.from(new Set(wikipediaTopics)).slice(0, 500);
-  const chunks: SeedChunk[] = [];
-  for (const title of topics) {
+  const nested = await mapConcurrent(topics, 8, async (title): Promise<SeedChunk[]> => {
     try {
       const slug = encodeURIComponent(title.replace(/ /g, "_"));
-      const response = await axios.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`, { timeout: 3_000 });
+      const response = await axios.get(`https://en.wikipedia.org/api/rest_v1/page/summary/${slug}`, { timeout: 4_000 });
       const extract = String(response.data.extract ?? "");
-      if (!extract) continue;
-      chunkText(extract).forEach((text, index) => {
-        chunks.push({
-          chunkId: `wiki-${crypto.createHash("sha1").update(`${title}-${index}`).digest("hex")}`,
-          chunkText: text,
-          source: "Wikipedia",
-          sourceType: "encyclopedia",
-          sourceUrl: response.data.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${slug}`,
-          reliabilityTier: 1,
-          publicationDate: null,
-          topicTags: ["wikipedia", title.toLowerCase()],
-          language: "en",
-        });
-      });
+      if (!extract) return [];
+      return chunkText(extract).map((text, index) => ({
+        chunkId: `wiki-${crypto.createHash("sha1").update(`${title}-${index}`).digest("hex")}`,
+        chunkText: text,
+        source: "Wikipedia",
+        sourceType: "encyclopedia" as const,
+        sourceUrl: response.data.content_urls?.desktop?.page ?? `https://en.wikipedia.org/wiki/${slug}`,
+        reliabilityTier: 1 as const,
+        publicationDate: null,
+        topicTags: ["wikipedia", title.toLowerCase()],
+        language: "en",
+      }));
     } catch {
       console.warn(`Wikipedia fetch skipped: ${title}`);
+      return [];
     }
-  }
-  return chunks;
+  });
+  return nested.flat();
 }
 
 async function worldBankChunks(): Promise<SeedChunk[]> {
-  const chunks: SeedChunk[] = [];
-  for (const code of countryCodes) {
+  const results = await mapConcurrent(countryCodes, 8, async (code): Promise<SeedChunk | null> => {
     try {
       const url = `https://api.worldbank.org/v2/country/${code}/indicator/NY.GDP.MKTP.CD?format=json&per_page=5`;
-      const response = await axios.get(url, { timeout: 3_000 });
+      const response = await axios.get(url, { timeout: 4_000 });
       const rows = Array.isArray(response.data?.[1]) ? response.data[1] : [];
-      const latest = rows.find((row: any) => row.value);
-      if (!latest) continue;
-      chunks.push({
+      const latest = rows.find((row: { value?: number | null }) => row.value);
+      if (!latest) return null;
+      return {
         chunkId: `worldbank-gdp-${code}-${latest.date}`,
         chunkText: `According to the World Bank, ${latest.country.value} had a GDP of ${latest.value} current US dollars in ${latest.date}.`,
         source: "World Bank",
@@ -313,54 +297,48 @@ async function worldBankChunks(): Promise<SeedChunk[]> {
         publicationDate: `${latest.date}-01-01`,
         topicTags: ["world-bank", "gdp", code.toLowerCase()],
         language: "en",
-      });
+      };
     } catch {
       console.warn(`World Bank fetch skipped: ${code}`);
+      return null;
     }
-  }
-  return chunks;
+  });
+  return results.filter((item): item is SeedChunk => item !== null);
 }
 
 async function rssChunks(feedUrl: string, source: string, limit: number): Promise<SeedChunk[]> {
   try {
     const response = await axios.get(feedUrl, { timeout: 10_000 });
     const items = [...String(response.data).matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, limit);
-    return items.map((match, index) => {
-      const item = match[1];
-      const title = item.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>|<title>(.*?)<\/title>/)?.[1] ?? item.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
-      const description =
-        item.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/)?.[1] ??
-        item.match(/<description>(.*?)<\/description>/)?.[1] ??
-        "";
-      const link = item.match(/<link>(.*?)<\/link>/)?.[1] ?? feedUrl;
-      const pubDate = item.match(/<pubDate>(.*?)<\/pubDate>/)?.[1];
-      return {
-        chunkId: `${source.toLowerCase().replace(/\W+/g, "-")}-${crypto.createHash("sha1").update(`${title}-${index}`).digest("hex")}`,
-        chunkText: `${title}. ${description.replace(/<[^>]+>/g, "")}`.trim(),
-        source,
-        sourceType: "news",
-        sourceUrl: link,
-        reliabilityTier: 2,
-        publicationDate: pubDate ? new Date(pubDate).toISOString() : null,
-        topicTags: ["news", source.toLowerCase()],
-        language: "en",
-      } satisfies SeedChunk;
-    }).filter((chunk) => chunk.chunkText.length > 20);
+    return items
+      .map((match, index) => {
+        const item = match[1];
+        const title =
+          item.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>|<title>(.*?)<\/title>/)?.[1] ??
+          item.match(/<title>(.*?)<\/title>/)?.[1] ??
+          "";
+        const description =
+          item.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/)?.[1] ??
+          item.match(/<description>(.*?)<\/description>/)?.[1] ??
+          "";
+        const link = item.match(/<link>(.*?)<\/link>/)?.[1] ?? feedUrl;
+        const pubDate = item.match(/<pubDate>(.*?)<\/pubDate>/)?.[1];
+        return {
+          chunkId: `${source.toLowerCase().replace(/\W+/g, "-")}-${crypto.createHash("sha1").update(`${title}-${index}`).digest("hex")}`,
+          chunkText: `${title}. ${description.replace(/<[^>]+>/g, "")}`.trim(),
+          source,
+          sourceType: "news",
+          sourceUrl: link,
+          reliabilityTier: 2,
+          publicationDate: pubDate ? new Date(pubDate).toISOString() : null,
+          topicTags: ["news", source.toLowerCase()],
+          language: "en",
+        } satisfies SeedChunk;
+      })
+      .filter((chunk) => chunk.chunkText.length > 20);
   } catch {
-    console.warn(`${source} RSS blocked; using static placeholders.`);
-    return [
-      {
-        chunkId: `${source.toLowerCase()}-placeholder-001`,
-        chunkText: `${source} publishes international, political, business, and public-interest news reports with editorial review.`,
-        source,
-        sourceType: "news",
-        sourceUrl: feedUrl,
-        reliabilityTier: 2,
-        publicationDate: null,
-        topicTags: ["news", source.toLowerCase()],
-        language: "en",
-      },
-    ];
+    console.warn(`${source} RSS unavailable; skipping feed.`);
+    return [];
   }
 }
 
@@ -404,7 +382,6 @@ async function localDataChunks(): Promise<SeedChunk[]> {
 }
 
 async function main(): Promise<void> {
-  await mongoose.connect(MONGODB_URI);
   await ensureElasticsearchIndex();
 
   console.log("Loading seed sources...");
@@ -418,26 +395,46 @@ async function main(): Promise<void> {
   const chunks = sourceSets.flat();
 
   console.log(`Prepared ${chunks.length} chunks. Pinecone ${pinecone ? "enabled" : "skipped (missing PINECONE_API_KEY)"}.`);
+  await bulkIndexElasticsearch(chunks);
+  await es.indices.refresh({ index: EVIDENCE_INDEX });
+
+  const existingIds = await pineconeExistsBatch(chunks.map((chunk) => chunk.chunkId));
+  const pendingPinecone = pinecone ? chunks.filter((chunk) => !existingIds.has(chunk.chunkId)) : [];
+  const skipped = chunks.length - pendingPinecone.length;
+
   let inserted = 0;
-  let skipped = 0;
-  for (const [index, chunk] of chunks.entries()) {
-    const result = await upsertChunk(chunk);
-    if (result === "inserted") inserted += 1;
-    else skipped += 1;
-    if ((index + 1) % 25 === 0) {
-      console.log(`Seeded ${index + 1}/${chunks.length} chunks...`);
+  if (pinecone && pendingPinecone.length > 0) {
+    const index = pinecone.index(PINECONE_INDEX_NAME).namespace(PINECONE_NAMESPACE);
+    for (let i = 0; i < pendingPinecone.length; i += 25) {
+      const batch = pendingPinecone.slice(i, i + 25);
+      const embeddings = await mapConcurrent(batch, 4, (chunk) => getEmbedding(chunk.chunkText));
+      await index.upsert({
+        records: batch.map((chunk, idx) => ({
+          id: chunk.chunkId,
+          values: embeddings[idx],
+          metadata: {
+            chunkText: chunk.chunkText,
+            source: chunk.source,
+            sourceType: chunk.sourceType,
+            sourceUrl: chunk.sourceUrl,
+            reliabilityTier: chunk.reliabilityTier,
+            publicationDate: chunk.publicationDate ?? "",
+            topicTags: chunk.topicTags,
+            language: chunk.language,
+          },
+        })),
+      });
+      inserted += batch.length;
+      console.log(`Upserted ${inserted}/${pendingPinecone.length} Pinecone vectors...`);
     }
   }
 
-  await es.indices.refresh({ index: EVIDENCE_INDEX });
-  console.log(`Knowledge base seed complete. Inserted ${inserted}, skipped ${skipped}.`);
+  console.log(`Knowledge base seed complete. Indexed ${chunks.length} ES docs; Pinecone inserted ${inserted}, skipped ${skipped}.`);
   await redis.quit();
-  await mongoose.disconnect();
 }
 
 main().catch(async (error) => {
   console.error("Knowledge base seed failed", error);
   await redis.quit().catch(() => undefined);
-  await mongoose.disconnect().catch(() => undefined);
   process.exit(1);
 });

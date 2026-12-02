@@ -5,15 +5,15 @@
     "verdict": "FALSE",
     "debunkSource": "NASA",
     "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the great wall of china is visible from space with the naked eye."
+    "explanation": "NASA confirms the Great Wall of China is generally not visible to the unaided human eye from low Earth orbit because it is narrow and blends into surrounding terrain."
   },
   {
     "id": "false-002",
     "claim": "Humans only use 10% of their brain.",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about humans only use 10% of their brain."
+    "debunkSource": "NIH",
+    "debunkUrl": "https://www.nih.gov",
+    "explanation": "Neuroimaging studies show humans use virtually every part of the brain over the course of a day, and even minor damage to most regions causes measurable deficits."
   },
   {
     "id": "false-003",
@@ -21,7 +21,7 @@
     "verdict": "FALSE",
     "debunkSource": "CDC",
     "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about vaccines cause autism."
+    "explanation": "Large-scale epidemiological studies reviewed by the CDC and WHO consistently find no link between vaccines and autism."
   },
   {
     "id": "false-004",
@@ -29,63 +29,63 @@
     "verdict": "FALSE",
     "debunkSource": "WHO",
     "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about antibiotics kill viruses."
+    "explanation": "WHO states that antibiotics target bacteria and are ineffective against viral infections such as colds, influenza, and COVID-19."
   },
   {
     "id": "false-005",
     "claim": "Cracking knuckles causes arthritis.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about cracking knuckles causes arthritis."
+    "debunkSource": "Harvard Health",
+    "debunkUrl": "https://www.health.harvard.edu",
+    "explanation": "Clinical studies show no association between habitual knuckle cracking and hand osteoarthritis; the sound comes from gas bubbles collapsing in synovial fluid."
   },
   {
     "id": "false-006",
     "claim": "Sugar causes hyperactivity in children.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about sugar causes hyperactivity in children."
+    "debunkSource": "NIH",
+    "debunkUrl": "https://www.nih.gov",
+    "explanation": "Double-blind controlled trials summarized by the NIH show sugar does not cause hyperactivity in children."
   },
   {
     "id": "false-007",
     "claim": "Cold weather alone causes the common cold.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about cold weather alone causes the common cold."
+    "debunkSource": "CDC",
+    "debunkUrl": "https://www.cdc.gov",
+    "explanation": "The common cold is caused by respiratory viruses such as rhinoviruses, not low temperatures alone."
   },
   {
     "id": "false-008",
     "claim": "Vitamin C cures the common cold.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about vitamin c cures the common cold."
+    "debunkSource": "NIH",
+    "debunkUrl": "https://ods.od.nih.gov",
+    "explanation": "Clinical trials show regular vitamin C supplementation neither prevents colds in the general population nor cures them once symptoms start."
   },
   {
     "id": "false-009",
     "claim": "Microwaves make food radioactive.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about microwaves make food radioactive."
+    "debunkSource": "WHO",
+    "debunkUrl": "https://www.who.int",
+    "explanation": "Microwave ovens use non-ionizing electromagnetic radiation to heat water molecules and do not make food radioactive."
   },
   {
     "id": "false-010",
     "claim": "Organic food is always pesticide-free.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about organic food is always pesticide-free."
+    "debunkSource": "USDA",
+    "debunkUrl": "https://www.usda.gov",
+    "explanation": "USDA organic standards allow approved naturally derived pesticides and certain synthetic substances; organic does not mean zero pesticide use."
   },
   {
     "id": "false-011",
     "claim": "Brown eggs are more nutritious than white eggs.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about brown eggs are more nutritious than white eggs."
+    "debunkSource": "USDA",
+    "debunkUrl": "https://www.usda.gov",
+    "explanation": "Shell color depends on the hen breed and has no significant effect on the egg's nutritional value."
   },
   {
     "id": "false-012",
@@ -93,15 +93,15 @@
     "verdict": "FALSE",
     "debunkSource": "Scientific American",
     "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about carrots give humans perfect night vision."
+    "explanation": "While vitamin A supports normal eye health, eating extra carrots does not grant superhuman or perfect night vision; the myth originated as WWII propaganda."
   },
   {
     "id": "false-013",
     "claim": "Detox teas remove toxins from the body.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about detox teas remove toxins from the body."
+    "debunkSource": "NIH",
+    "debunkUrl": "https://www.nccih.nih.gov",
+    "explanation": "The liver and kidneys naturally detoxify the body; commercial detox teas lack clinical evidence of removing toxins and often act simply as laxatives or diuretics."
   },
   {
     "id": "false-014",
@@ -109,7 +109,7 @@
     "verdict": "FALSE",
     "debunkSource": "WHO",
     "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about eating fat always makes people fat."
+    "explanation": "Weight gain is driven by overall caloric surplus rather than dietary fat alone, and unsaturated fats are part of a healthy diet."
   },
   {
     "id": "false-015",
@@ -117,295 +117,295 @@
     "verdict": "FALSE",
     "debunkSource": "NIH",
     "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about gluten is harmful to everyone."
+    "explanation": "Gluten causes harm in people with celiac disease, wheat allergy, or gluten sensitivity, but is safe for the vast majority of the population."
   },
   {
     "id": "false-016",
     "claim": "All bacteria are harmful to humans.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about all bacteria are harmful to humans."
+    "debunkSource": "NIH",
+    "debunkUrl": "https://www.nih.gov",
+    "explanation": "Most bacteria are harmless or beneficial; gut microbiota aid digestion, synthesize vitamins, and help protect against pathogens."
   },
   {
     "id": "false-017",
     "claim": "You can catch HIV from casual contact.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about you can catch hiv from casual contact."
+    "debunkSource": "CDC",
+    "debunkUrl": "https://www.cdc.gov",
+    "explanation": "CDC states HIV is not transmitted through hugging, shaking hands, sharing utensils, or casual contact."
   },
   {
     "id": "false-018",
     "claim": "Homeopathy has been proven to cure cancer.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about homeopathy has been proven to cure cancer."
+    "debunkSource": "WHO",
+    "debunkUrl": "https://www.who.int",
+    "explanation": "Systematic clinical reviews find no reliable evidence that homeopathic remedies cure or treat cancer."
   },
   {
     "id": "false-019",
     "claim": "Napoleon Bonaparte was extremely short.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about napoleon bonaparte was extremely short."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "Napoleon measured around 5 feet 6–7 inches (1.68–1.70 m), which was average or slightly above average for a French man of his era; confusion arose from French vs. English inch units."
   },
   {
     "id": "false-020",
     "claim": "Vikings wore horned helmets in battle.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about vikings wore horned helmets in battle."
+    "debunkSource": "Smithsonian",
+    "debunkUrl": "https://www.si.edu",
+    "explanation": "Archaeological evidence shows Viking helmets were plain iron caps without horns; horned helmets were popularized by 19th-century Romantic art and opera costumes."
   },
   {
     "id": "false-021",
     "claim": "Medieval people believed Earth was flat.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about medieval people believed earth was flat."
+    "debunkSource": "Smithsonian",
+    "debunkUrl": "https://www.si.edu",
+    "explanation": "Educated Europeans throughout the Middle Ages widely knew Earth is spherical, building on classical Greek astronomy."
   },
   {
     "id": "false-022",
     "claim": "Marie Antoinette said “Let them eat cake.”",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about marie antoinette said “let them eat cake.”."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "No historical evidence shows Marie Antoinette ever uttered the phrase; Rousseau recorded a similar remark years before she arrived in France."
   },
   {
     "id": "false-023",
     "claim": "Einstein failed mathematics as a student.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about einstein failed mathematics as a student."
+    "debunkSource": "American Institute of Physics",
+    "debunkUrl": "https://www.aip.org",
+    "explanation": "School records show Albert Einstein excelled in mathematics and physics from childhood; the myth stemmed from a reversal of the Swiss grading scale."
   },
   {
     "id": "false-024",
     "claim": "George Washington had wooden teeth.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about george washington had wooden teeth."
+    "debunkSource": "Mount Vernon",
+    "debunkUrl": "https://www.mountvernon.org",
+    "explanation": "Historical artifacts prove George Washington's dentures were made from ivory, gold, lead, and human and animal teeth, never wood."
   },
   {
     "id": "false-025",
     "claim": "The Library of Alexandria was destroyed in one single fire.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the library of alexandria was destroyed in one single fire."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "The Library of Alexandria declined gradually over centuries through budget cuts, fires, and political turmoil rather than one single catastrophe."
   },
   {
     "id": "false-026",
     "claim": "Gladiators always fought to the death.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about gladiators always fought to the death."
+    "debunkSource": "Smithsonian",
+    "debunkUrl": "https://www.si.edu",
+    "explanation": "Gladiators were expensive to train and house; most bouts followed strict rules and ended without fatalities."
   },
   {
     "id": "false-027",
     "claim": "The pyramids were built by enslaved Israelites.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the pyramids were built by enslaved israelites."
+    "debunkSource": "Harvard Gazette",
+    "debunkUrl": "https://news.harvard.edu",
+    "explanation": "Archaeological excavations at Giza show the Great Pyramids were built around 2500 BCE by paid Egyptian laborers and skilled artisans, centuries before ancient Israel."
   },
   {
     "id": "false-028",
     "claim": "Columbus proved Earth was round.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about columbus proved earth was round."
+    "debunkSource": "Library of Congress",
+    "debunkUrl": "https://www.loc.gov",
+    "explanation": "Scholars and navigators knew Earth was spherical millennia before 1492; the dispute with Columbus concerned Earth's circumference, which Columbus underestimated."
   },
   {
     "id": "false-029",
     "claim": "The Great Chicago Fire was caused by a cow kicking over a lantern.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the great chicago fire was caused by a cow kicking over a lantern."
+    "debunkSource": "Chicago History Museum",
+    "debunkUrl": "https://www.chicagohistory.org",
+    "explanation": "Although the fire began near the O'Leary barn in 1871, the cow-kicking-lantern story was fabricated by a reporter and never substantiated."
   },
   {
     "id": "false-030",
     "claim": "Salem witches were burned at the stake.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about salem witches were burned at the stake."
+    "debunkSource": "Smithsonian",
+    "debunkUrl": "https://www.si.edu",
+    "explanation": "During the 1692 Salem witch trials, 19 people were executed by hanging and one was pressed to death; none were burned at the stake."
   },
   {
     "id": "false-031",
     "claim": "The Roman vomitorium was a room for vomiting.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the roman vomitorium was a room for vomiting."
+    "debunkSource": "Scientific American",
+    "debunkUrl": "https://www.scientificamerican.com",
+    "explanation": "In Roman architecture, a vomitorium was a passage behind or beneath tiers of amphitheater seats designed for crowds to exit rapidly."
   },
   {
     "id": "false-032",
     "claim": "Betsy Ross definitely designed the first U.S. flag.",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about betsy ross definitely designed the first u.s. flag."
+    "debunkSource": "Smithsonian",
+    "debunkUrl": "https://www.si.edu",
+    "explanation": "Historians note no contemporary documentation confirms Betsy Ross designed the first U.S. flag; the story first appeared in 1870 from her grandson."
   },
   {
     "id": "false-033",
     "claim": "The Emancipation Proclamation freed all enslaved people immediately.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the emancipation proclamation freed all enslaved people immediately."
+    "debunkSource": "National Archives",
+    "debunkUrl": "https://www.archives.gov",
+    "explanation": "The 1863 Emancipation Proclamation applied only to Confederate states in rebellion; slavery was abolished nationwide by the 13th Amendment in 1865."
   },
   {
     "id": "false-034",
     "claim": "The Dark Ages had no scientific progress.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the dark ages had no scientific progress."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "The medieval period saw major advances across Islamic and European scholarship, including optics, algebra, universities, mechanical clocks, and agricultural technology."
   },
   {
     "id": "false-035",
     "claim": "The Pony Express lasted for decades.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the pony express lasted for decades."
+    "debunkSource": "National Park Service",
+    "debunkUrl": "https://www.nps.gov",
+    "explanation": "The Pony Express operated for only about 18 months (April 1860 to October 1861) before the transcontinental telegraph made it obsolete."
   },
   {
     "id": "false-036",
     "claim": "The Declaration of Independence was signed by everyone on July 4, 1776.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the declaration of independence was signed by everyone on july 4, 1776."
+    "debunkSource": "National Archives",
+    "debunkUrl": "https://www.archives.gov",
+    "explanation": "The text was adopted on July 4, 1776, but most delegates signed the engrossed copy on August 2, 1776, and others signed even later."
   },
   {
     "id": "false-037",
     "claim": "Cleopatra was ethnically Egyptian.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about cleopatra was ethnically egyptian."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "Cleopatra VII belonged to the Ptolemaic dynasty of Macedonian Greek descent, though she was born in Alexandria and spoke Egyptian."
   },
   {
     "id": "false-038",
     "claim": "Medieval armor made knights unable to move.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about medieval armor made knights unable to move."
+    "debunkSource": "Metropolitan Museum of Art",
+    "debunkUrl": "https://www.metmuseum.org",
+    "explanation": "Well-fitted plate armor weighed 45–55 pounds distributed across the body, allowing knights to run, mount horses unaided, and fight agilely."
   },
   {
     "id": "false-039",
     "claim": "Lightning never strikes the same place twice.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about lightning never strikes the same place twice."
+    "debunkSource": "NOAA",
+    "debunkUrl": "https://www.noaa.gov",
+    "explanation": "NOAA confirms lightning frequently strikes tall structures and the same locations repeatedly during storms."
   },
   {
     "id": "false-040",
     "claim": "Goldfish have a three-second memory.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about goldfish have a three-second memory."
+    "debunkSource": "Scientific American",
+    "debunkUrl": "https://www.scientificamerican.com",
+    "explanation": "Animal cognition studies show goldfish can retain trained associations and spatial memories for months."
   },
   {
     "id": "false-041",
     "claim": "Bulls are enraged by the color red.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about bulls are enraged by the color red."
+    "debunkSource": "Scientific American",
+    "debunkUrl": "https://www.scientificamerican.com",
+    "explanation": "Cattle are dichromatic and lack red-cone photoreceptors; bulls react to the movement of the cape, not its color."
   },
   {
     "id": "false-042",
     "claim": "Ostriches bury their heads in sand.",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about ostriches bury their heads in sand."
+    "debunkSource": "Smithsonian",
+    "debunkUrl": "https://www.si.edu",
+    "explanation": "Ostriches do not bury their heads in sand; when threatened they run, fight, or lie flat with their neck stretched along the ground."
   },
   {
     "id": "false-043",
     "claim": "Humans evolved from modern chimpanzees.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about humans evolved from modern chimpanzees."
+    "debunkSource": "Smithsonian",
+    "debunkUrl": "https://humanorigins.si.edu",
+    "explanation": "Humans and modern chimpanzees evolved along separate lineages from a shared common ancestor roughly 6–8 million years ago."
   },
   {
     "id": "false-044",
     "claim": "The seasons are caused by Earth being closer to the Sun in summer.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the seasons are caused by earth being closer to the sun in summer."
+    "debunkSource": "NASA",
+    "debunkUrl": "https://www.nasa.gov",
+    "explanation": "Earth's seasons are caused by the 23.5-degree tilt of its rotational axis, not orbital distance from the Sun; Earth is actually closest to the Sun in January."
   },
   {
     "id": "false-045",
     "claim": "The Moon has a permanent dark side.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the moon has a permanent dark side."
+    "debunkSource": "NASA",
+    "debunkUrl": "https://www.nasa.gov",
+    "explanation": "All sides of the Moon receive equal sunlight over a lunar month; the far side is simply unseen from Earth due to tidal locking."
   },
   {
     "id": "false-046",
     "claim": "There is no gravity in space.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about there is no gravity in space."
+    "debunkSource": "NASA",
+    "debunkUrl": "https://www.nasa.gov",
+    "explanation": "Gravity exists throughout space; astronauts aboard the ISS experience ~90% of Earth's surface gravity and float because they are in continuous free-fall orbit."
   },
   {
     "id": "false-047",
     "claim": "Sound travels through empty space.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about sound travels through empty space."
+    "debunkSource": "NASA",
+    "debunkUrl": "https://www.nasa.gov",
+    "explanation": "Sound waves are mechanical vibrations requiring a material medium like air or water and cannot propagate through a vacuum."
   },
   {
     "id": "false-048",
     "claim": "Diamonds are made from coal.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about diamonds are made from coal."
+    "debunkSource": "USGS",
+    "debunkUrl": "https://www.usgs.gov",
+    "explanation": "Most natural diamonds formed deep in Earth's mantle billions of years ago before land plants and coal deposits even existed."
   },
   {
     "id": "false-049",
     "claim": "Glass is a slow-flowing liquid at room temperature.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about glass is a slow-flowing liquid at room temperature."
+    "debunkSource": "Scientific American",
+    "debunkUrl": "https://www.scientificamerican.com",
+    "explanation": "Glass is an amorphous solid that does not flow measurably at room temperature; thicker bottoms on antique panes reflect historical manufacturing methods."
   },
   {
     "id": "false-050",
     "claim": "Toads give people warts.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about toads give people warts."
+    "debunkSource": "CDC",
+    "debunkUrl": "https://www.cdc.gov",
+    "explanation": "Human warts are caused by human papillomavirus (HPV), not contact with toads or frogs."
   },
   {
     "id": "false-051",
     "claim": "Shaving makes hair grow back thicker.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about shaving makes hair grow back thicker."
+    "debunkSource": "Mayo Clinic",
+    "debunkUrl": "https://www.mayoclinic.org",
+    "explanation": "Shaving cuts hair at the surface and does not alter follicle thickness, color, or growth rate; blunt tips merely feel coarser briefly."
   },
   {
     "id": "false-052",
@@ -413,23 +413,23 @@
     "verdict": "FALSE",
     "debunkSource": "Scientific American",
     "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about hair and fingernails keep growing after death."
+    "explanation": "Hair and nails stop growing at death; postmortem dehydration causes surrounding skin to shrink back, creating the illusion of growth."
   },
   {
     "id": "false-053",
     "claim": "A penny dropped from a skyscraper can kill someone.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about a penny dropped from a skyscraper can kill someone."
+    "debunkSource": "Scientific American",
+    "debunkUrl": "https://www.scientificamerican.com",
+    "explanation": "Air resistance limits a flat falling penny's terminal velocity to roughly 30–50 mph, which stings on impact rather than causing fatal injury."
   },
   {
     "id": "false-054",
     "claim": "The tongue has separate taste zones.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the tongue has separate taste zones."
+    "debunkSource": "NIH",
+    "debunkUrl": "https://www.nih.gov",
+    "explanation": "All basic taste receptors (sweet, salty, sour, bitter, umami) are distributed across all taste-bud-bearing regions of the tongue."
   },
   {
     "id": "false-055",
@@ -437,119 +437,119 @@
     "verdict": "FALSE",
     "debunkSource": "NIH",
     "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about humans have only five senses."
+    "explanation": "Beyond sight, hearing, taste, smell, and touch, humans also rely on proprioception, balance (vestibular sense), thermoception, and nociception."
   },
   {
     "id": "false-056",
     "claim": "Bananas grow on trees.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about bananas grow on trees."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "Botanically, the banana plant is a giant herbaceous perennial with a pseudostem made of tightly packed leaf bases, not a woody tree."
   },
   {
     "id": "false-057",
     "claim": "Tomatoes are vegetables botanically.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about tomatoes are vegetables botanically."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "Botanically, tomatoes develop from the ovary of a flower and contain seeds, classifying them as fruits (specifically berries)."
   },
   {
     "id": "false-058",
     "claim": "The Sun is yellow in space.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the sun is yellow in space."
+    "debunkSource": "NASA",
+    "debunkUrl": "https://www.nasa.gov",
+    "explanation": "The Sun emits all visible wavelengths fairly evenly and appears white from space; atmospheric scattering makes it look yellow near Earth's horizon."
   },
   {
     "id": "false-059",
     "claim": "Private browsing makes users anonymous online.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about private browsing makes users anonymous online."
+    "debunkSource": "FTC",
+    "debunkUrl": "https://consumer.ftc.gov",
+    "explanation": "Private/incognito browsing only stops local history and cookie storage after closing the window; ISPs, employers, and visited sites can still observe activity."
   },
   {
     "id": "false-060",
     "claim": "Mac computers cannot get malware.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about mac computers cannot get malware."
+    "debunkSource": "NIST",
+    "debunkUrl": "https://www.nist.gov",
+    "explanation": "macOS systems are targeted by adware, trojans, ransomware, and browser hijackers, even though built-in protections reduce exposure."
   },
   {
     "id": "false-061",
     "claim": "More megapixels always mean a better camera.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about more megapixels always mean a better camera."
+    "debunkSource": "NIST",
+    "debunkUrl": "https://www.nist.gov",
+    "explanation": "Image quality depends heavily on sensor size, lens optics, dynamic range, and signal processing rather than pixel count alone."
   },
   {
     "id": "false-062",
     "claim": "Incognito mode hides your IP address.",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about incognito mode hides your ip address."
+    "debunkSource": "FTC",
+    "debunkUrl": "https://consumer.ftc.gov",
+    "explanation": "Incognito mode does not mask your IP address or encrypt traffic like a VPN or Tor; websites still see your public IP."
   },
   {
     "id": "false-063",
     "claim": "Deleted files are always gone forever immediately.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about deleted files are always gone forever immediately."
+    "debunkSource": "NIST",
+    "debunkUrl": "https://www.nist.gov",
+    "explanation": "Standard file deletion typically removes directory pointers while leaving data blocks on disk until overwritten or securely erased."
   },
   {
     "id": "false-064",
     "claim": "Charging a phone overnight always ruins the battery.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about charging a phone overnight always ruins the battery."
+    "debunkSource": "NIST",
+    "debunkUrl": "https://www.nist.gov",
+    "explanation": "Modern smartphones include charge-management circuits that stop active charging at 100% and prevent overcharging."
   },
   {
     "id": "false-065",
     "claim": "5G towers spread COVID-19.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about 5g towers spread covid-19."
+    "debunkSource": "WHO",
+    "debunkUrl": "https://www.who.int",
+    "explanation": "WHO confirms viruses cannot travel on radio waves or mobile networks; COVID-19 spread in countries without any 5G infrastructure."
   },
   {
     "id": "false-066",
     "claim": "QR codes are always safe to scan.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about qr codes are always safe to scan."
+    "debunkSource": "FTC",
+    "debunkUrl": "https://consumer.ftc.gov",
+    "explanation": "The FTC warns that attackers replace legitimate QR codes with malicious links to steal credentials or trigger phishing payments."
   },
   {
     "id": "false-067",
     "claim": "Passwords should be changed every week for everyone.",
     "verdict": "FALSE",
     "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about passwords should be changed every week for everyone."
+    "debunkUrl": "https://pages.nist.gov/800-63-3/sp800-63b.html",
+    "explanation": "NIST SP 800-63B explicitly advises against arbitrary periodic password rotation, recommending long unique passwords and MFA unless compromise is suspected."
   },
   {
     "id": "false-068",
     "claim": "AI systems are always objective.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about ai systems are always objective."
+    "debunkSource": "NIST",
+    "debunkUrl": "https://www.nist.gov",
+    "explanation": "NIST notes AI models can inherit selection, representation, and labeling biases from training data and design choices."
   },
   {
     "id": "false-069",
     "claim": "The cloud is not made of physical computers.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the cloud is not made of physical computers."
+    "debunkSource": "NIST",
+    "debunkUrl": "https://www.nist.gov",
+    "explanation": "Cloud computing runs on physical servers, storage arrays, and network hardware housed in data centers worldwide."
   },
   {
     "id": "false-070",
@@ -557,246 +557,246 @@
     "verdict": "FALSE",
     "debunkSource": "FTC",
     "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about bitcoin transactions are completely anonymous."
+    "explanation": "Bitcoin operates on a public pseudonymous ledger where every transaction is permanently visible and traceable via blockchain analysis."
   },
   {
     "id": "false-071",
     "claim": "Putting a wet phone in rice reliably repairs it.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about putting a wet phone in rice reliably repairs it."
+    "debunkSource": "Apple Support",
+    "debunkUrl": "https://support.apple.com",
+    "explanation": "Dry rice is a poor desiccant and can introduce dust or starch into ports; manufacturers advise powering off and air-drying in a ventilated area."
   },
   {
     "id": "false-072",
     "claim": "Airplane mode disables all phone tracking in every circumstance.",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about airplane mode disables all phone tracking in every circumstance."
+    "debunkSource": "NIST",
+    "debunkUrl": "https://www.nist.gov",
+    "explanation": "Airplane mode disables cellular radios by default, but users can re-enable Wi-Fi or Bluetooth while active, and passive GPS reception or offline logs may still record data."
   },
   {
     "id": "false-073",
     "claim": "The capital of Australia is Sydney.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the capital of australia is sydney."
+    "debunkSource": "Australian Government",
+    "debunkUrl": "https://www.australia.gov.au",
+    "explanation": "Canberra has been Australia's capital since 1913; Sydney is the largest city and capital of New South Wales."
   },
   {
     "id": "false-074",
     "claim": "The capital of Canada is Toronto.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the capital of canada is toronto."
+    "debunkSource": "Government of Canada",
+    "debunkUrl": "https://www.canada.ca",
+    "explanation": "Ottawa is the capital of Canada; Toronto is the capital of Ontario and Canada's largest city."
   },
   {
     "id": "false-075",
     "claim": "Mount Everest is in Europe.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about mount everest is in europe."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "Mount Everest lies in the Himalayas on the border between Nepal and the Tibet Autonomous Region of China in Asia."
   },
   {
     "id": "false-076",
     "claim": "The Amazon River is in Africa.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the amazon river is in africa."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "The Amazon River is located in South America, flowing primarily through Peru, Colombia, and Brazil."
   },
   {
     "id": "false-077",
     "claim": "The Sahara is in South America.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the sahara is in south america."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "The Sahara Desert spans North Africa across countries including Algeria, Egypt, Libya, Mali, Morocco, and Sudan."
   },
   {
     "id": "false-078",
     "claim": "Greenland is an independent continent.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about greenland is an independent continent."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "Greenland is the world's largest island and is geographically part of the North American continent."
   },
   {
     "id": "false-079",
     "claim": "The Pacific Ocean is the smallest ocean.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the pacific ocean is the smallest ocean."
+    "debunkSource": "NOAA",
+    "debunkUrl": "https://www.noaa.gov",
+    "explanation": "NOAA notes the Pacific Ocean is Earth's largest and deepest ocean; the Arctic Ocean is the smallest."
   },
   {
     "id": "false-080",
     "claim": "The Nile flows through Brazil.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the nile flows through brazil."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "The Nile flows northward through northeastern Africa into the Mediterranean Sea via Egypt and Sudan, not Brazil."
   },
   {
     "id": "false-081",
     "claim": "Japan is located in the Atlantic Ocean.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about japan is located in the atlantic ocean."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "Japan is an island country in East Asia located in the northwest Pacific Ocean."
   },
   {
     "id": "false-082",
     "claim": "The equator passes through Canada.",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the equator passes through canada."
+    "debunkSource": "NOAA",
+    "debunkUrl": "https://www.noaa.gov",
+    "explanation": "Canada lies entirely in the Northern Hemisphere well north of 41°N; the equator sits at 0° latitude."
   },
   {
     "id": "false-083",
     "claim": "Antarctica has a permanent civilian population.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about antarctica has a permanent civilian population."
+    "debunkSource": "NSF",
+    "debunkUrl": "https://www.nsf.gov",
+    "explanation": "Antarctica has no indigenous or permanent civilian population; only rotating scientific research and support personnel reside there."
   },
   {
     "id": "false-084",
     "claim": "New Zealand is part of Scandinavia.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about new zealand is part of scandinavia."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "New Zealand is an island nation in the southwestern Pacific Ocean (Oceania), whereas Scandinavia comprises Northern European nations."
   },
   {
     "id": "false-085",
     "claim": "The Dead Sea is an ocean.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the dead sea is an ocean."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "The Dead Sea is a landlocked hypersaline lake bordered by Jordan, Israel, and the West Bank."
   },
   {
     "id": "false-086",
     "claim": "The Andes are in Asia.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the andes are in asia."
+    "debunkSource": "Encyclopaedia Britannica",
+    "debunkUrl": "https://www.britannica.com",
+    "explanation": "The Andes form the longest continental mountain range in the world along the western coast of South America."
   },
   {
     "id": "false-087",
     "claim": "Lake Baikal is in Canada.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about lake baikal is in canada."
+    "debunkSource": "UNESCO",
+    "debunkUrl": "https://whc.unesco.org",
+    "explanation": "Lake Baikal, the world's deepest freshwater lake, is located in southern Siberia, Russia."
   },
   {
     "id": "false-088",
     "claim": "The United Nations is a world government with binding control over all national laws.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the united nations is a world government with binding control over all national laws."
+    "debunkSource": "United Nations",
+    "debunkUrl": "https://www.un.org",
+    "explanation": "The UN is an intergovernmental organization of sovereign states; it has no legislative authority to directly override domestic laws."
   },
   {
     "id": "false-089",
     "claim": "The World Health Organization can force countries to pass domestic laws.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the world health organization can force countries to pass domestic laws."
+    "debunkSource": "WHO",
+    "debunkUrl": "https://www.who.int",
+    "explanation": "WHO issues public health guidance and treaties negotiated by member states, but lacks authority to force nations to enact domestic legislation."
   },
   {
     "id": "false-090",
     "claim": "The European Union has always had the same member countries.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the european union has always had the same member countries."
+    "debunkSource": "European Union",
+    "debunkUrl": "https://european-union.europa.eu",
+    "explanation": "European integration began with 6 founding states in the 1950s, expanded through multiple waves to 28, and has had 27 members since Brexit in 2020."
   },
   {
     "id": "false-091",
     "claim": "The U.S. president can amend the Constitution alone.",
     "verdict": "FALSE",
-    "debunkSource": "NASA",
-    "debunkUrl": "https://www.nasa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the u.s. president can amend the constitution alone."
+    "debunkSource": "National Archives",
+    "debunkUrl": "https://www.archives.gov",
+    "explanation": "Article V of the U.S. Constitution requires a two-thirds vote in Congress (or a convention) and ratification by three-fourths of states; the president has no formal role."
   },
   {
     "id": "false-092",
     "claim": "NATO was founded after the Cold War ended.",
     "verdict": "FALSE",
-    "debunkSource": "Scientific American",
-    "debunkUrl": "https://www.scientificamerican.com",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about nato was founded after the cold war ended."
+    "debunkSource": "NATO",
+    "debunkUrl": "https://www.nato.int",
+    "explanation": "NATO was founded on April 4, 1949, near the start of the Cold War, more than four decades before the Soviet Union dissolved in 1991."
   },
   {
     "id": "false-093",
     "claim": "The IMF is a private bank owned by one person.",
     "verdict": "FALSE",
-    "debunkSource": "CDC",
-    "debunkUrl": "https://www.cdc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the imf is a private bank owned by one person."
+    "debunkSource": "IMF",
+    "debunkUrl": "https://www.imf.org",
+    "explanation": "The International Monetary Fund is an international organization of 190+ member countries, not a privately owned bank."
   },
   {
     "id": "false-094",
     "claim": "The World Bank only lends to the United States.",
     "verdict": "FALSE",
-    "debunkSource": "WHO",
-    "debunkUrl": "https://www.who.int",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about the world bank only lends to the united states."
+    "debunkSource": "World Bank",
+    "debunkUrl": "https://www.worldbank.org",
+    "explanation": "The World Bank provides loans, grants, and technical assistance to low- and middle-income developing countries worldwide."
   },
   {
     "id": "false-095",
     "claim": "Election polls are official vote counts.",
     "verdict": "FALSE",
-    "debunkSource": "NIH",
-    "debunkUrl": "https://www.nih.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about election polls are official vote counts."
+    "debunkSource": "Pew Research Center",
+    "debunkUrl": "https://www.pewresearch.org",
+    "explanation": "Opinion polls estimate public sentiment from statistical samples, whereas official vote counts are tabulated and certified by election authorities."
   },
   {
     "id": "false-096",
     "claim": "A single viral social media post is proof of election fraud.",
     "verdict": "FALSE",
-    "debunkSource": "NOAA",
-    "debunkUrl": "https://www.noaa.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about a single viral social media post is proof of election fraud."
+    "debunkSource": "CISA",
+    "debunkUrl": "https://www.cisa.gov",
+    "explanation": "Unverified social media posts often lack context or accuracy; election integrity claims require audited evidence and official verification."
   },
   {
     "id": "false-097",
     "claim": "Public debt and annual budget deficit are the same thing.",
     "verdict": "FALSE",
-    "debunkSource": "NIST",
-    "debunkUrl": "https://www.nist.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about public debt and annual budget deficit are the same thing."
+    "debunkSource": "U.S. Treasury",
+    "debunkUrl": "https://fiscaldata.treasury.gov",
+    "explanation": "A budget deficit is the shortfall in a single fiscal year, whereas public debt is the cumulative total of past deficits minus surpluses."
   },
   {
     "id": "false-098",
     "claim": "All climate scientists reject human-caused climate change.",
     "verdict": "FALSE",
-    "debunkSource": "Smithsonian",
-    "debunkUrl": "https://www.si.edu",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about all climate scientists reject human-caused climate change."
+    "debunkSource": "NASA",
+    "debunkUrl": "https://science.nasa.gov",
+    "explanation": "Peer-reviewed surveys show over 97% of actively publishing climate scientists agree that human activities are driving modern global warming."
   },
   {
     "id": "false-099",
     "claim": "Humans can safely look directly at a solar eclipse without eye protection.",
     "verdict": "FALSE",
-    "debunkSource": "National Archives",
-    "debunkUrl": "https://www.archives.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about humans can safely look directly at a solar eclipse without eye protection."
+    "debunkSource": "NASA",
+    "debunkUrl": "https://science.nasa.gov",
+    "explanation": "Looking directly at the Sun during partial eclipse phases without ISO 12312-2 certified eclipse glasses can cause permanent retinal damage."
   },
   {
     "id": "false-100",
     "claim": "Drinking seawater is a safe way to treat dehydration.",
     "verdict": "FALSE",
-    "debunkSource": "FTC",
-    "debunkUrl": "https://consumer.ftc.gov",
-    "explanation": "Reliable reference sources identify this as false or misleading; the claim oversimplifies, misstates, or contradicts established evidence about drinking seawater is a safe way to treat dehydration."
+    "debunkSource": "NOAA",
+    "debunkUrl": "https://oceanservice.noaa.gov",
+    "explanation": "NOAA explains seawater has far higher salt concentration than human blood; kidneys require extra fresh water to excrete the excess salt, worsening dehydration."
   }
 ]
